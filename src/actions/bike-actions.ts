@@ -1,5 +1,6 @@
 "use server";
 
+import { cache } from "react";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
@@ -9,18 +10,32 @@ import { deleteCloudinaryImages } from "@/lib/cloudinary";
 import { MAX_FEATURED_BIKES, BIKES_PER_PAGE } from "@/lib/constants";
 import { logger } from "@/lib/logger";
 import { type ActionResponse } from "@/types";
-import { Bike, BikeImage } from "@prisma/client";
+import { Bike, BikeImage, Prisma } from "@prisma/client";
 
 export type BikeWithImages = Bike & { images: BikeImage[] };
 
 // =============================================================================
-// Helper: Check Admin Authentication
+// Helper: Check Admin Authentication & Revalidate Storefront Paths
 // =============================================================================
 
 async function requireAdminAuth(): Promise<void> {
   const session = await auth();
   if (!session?.user) {
     throw new Error("Unauthorized access. Admin authentication required.");
+  }
+}
+
+function revalidateBikeRoutes(slug?: string, id?: string): void {
+  revalidatePath("/admin/bikes");
+  revalidatePath("/admin");
+  revalidatePath("/bikes");
+  revalidatePath("/");
+  revalidatePath("/sitemap.xml");
+  if (slug) {
+    revalidatePath(`/bikes/${slug}`);
+  }
+  if (id) {
+    revalidatePath(`/admin/bikes/${id}/edit`);
   }
 }
 
@@ -42,9 +57,11 @@ export async function createBikeAction(
     }
 
     const data = validated.data;
+    const isSold = Boolean(data.isSold);
+    const isFeatured = isSold ? false : data.isFeatured;
 
     // Check featured bike limit if isFeatured is true
-    if (data.isFeatured) {
+    if (isFeatured) {
       const featuredCount = await db.bike.count({
         where: { isFeatured: true, isSold: false },
       });
@@ -86,7 +103,8 @@ export async function createBikeAction(
         registrationNumber: data.registrationNumber || null,
         description: data.description,
         features: data.features,
-        isFeatured: data.isFeatured,
+        isSold,
+        isFeatured,
         rcAvailable: data.rcAvailable,
         insuranceAvailable: data.insuranceAvailable,
         taxPaid: data.taxPaid,
@@ -101,12 +119,7 @@ export async function createBikeAction(
     });
 
     logger.info(`Bike created successfully: ${bike.id} (${bike.slug})`);
-
-    // Revalidate paths
-    revalidatePath("/admin/bikes");
-    revalidatePath("/admin");
-    revalidatePath("/bikes");
-    revalidatePath("/");
+    revalidateBikeRoutes(bike.slug);
 
     return {
       success: true,
@@ -150,8 +163,11 @@ export async function updateBikeAction(
       return { success: false, error: "Bike not found." };
     }
 
+    const isSold = data.isSold ?? existingBike.isSold;
+    const isFeatured = isSold ? false : data.isFeatured;
+
     // Check featured limit if toggled to true
-    if (data.isFeatured && !existingBike.isFeatured) {
+    if (isFeatured && !existingBike.isFeatured) {
       const featuredCount = await db.bike.count({
         where: { isFeatured: true, isSold: false },
       });
@@ -175,12 +191,10 @@ export async function updateBikeAction(
 
     // Execute transaction to update bike and replace images
     const updatedBike = await db.$transaction(async (tx) => {
-      // Delete existing image records
       await tx.bikeImage.deleteMany({
         where: { bikeId: id },
       });
 
-      // Update bike record and recreate images
       return tx.bike.update({
         where: { id },
         data: {
@@ -198,7 +212,8 @@ export async function updateBikeAction(
           registrationNumber: data.registrationNumber || null,
           description: data.description,
           features: data.features,
-          isFeatured: data.isFeatured,
+          isSold,
+          isFeatured,
           rcAvailable: data.rcAvailable,
           insuranceAvailable: data.insuranceAvailable,
           taxPaid: data.taxPaid,
@@ -214,13 +229,7 @@ export async function updateBikeAction(
     });
 
     logger.info(`Bike updated successfully: ${updatedBike.id}`);
-
-    // Revalidate paths
-    revalidatePath("/admin/bikes");
-    revalidatePath(`/admin/bikes/${id}/edit`);
-    revalidatePath(`/bikes/${updatedBike.slug}`);
-    revalidatePath("/bikes");
-    revalidatePath("/");
+    revalidateBikeRoutes(updatedBike.slug, id);
 
     return {
       success: true,
@@ -252,10 +261,21 @@ export async function deleteBikeAction(id: string): Promise<ActionResponse> {
       return { success: false, error: "Bike not found." };
     }
 
-    // Delete associated images from Cloudinary
+    // Delete associated images from Cloudinary only if not shared by another listing
     const publicIds = bike.images.map((img) => img.publicId);
     if (publicIds.length > 0) {
-      await deleteCloudinaryImages(publicIds);
+      const sharedImages = await db.bikeImage.findMany({
+        where: {
+          publicId: { in: publicIds },
+          bikeId: { not: id },
+        },
+        select: { publicId: true },
+      });
+      const sharedSet = new Set(sharedImages.map((img) => img.publicId));
+      const safeToDelete = publicIds.filter((pid) => !sharedSet.has(pid));
+      if (safeToDelete.length > 0) {
+        await deleteCloudinaryImages(safeToDelete);
+      }
     }
 
     // Delete bike record (cascade deletes BikeImage in DB)
@@ -264,11 +284,7 @@ export async function deleteBikeAction(id: string): Promise<ActionResponse> {
     });
 
     logger.info(`Bike deleted: ${id}`);
-
-    revalidatePath("/admin/bikes");
-    revalidatePath("/admin");
-    revalidatePath("/bikes");
-    revalidatePath("/");
+    revalidateBikeRoutes(bike.slug);
 
     return { success: true };
   } catch (error) {
@@ -276,6 +292,78 @@ export async function deleteBikeAction(id: string): Promise<ActionResponse> {
     return {
       success: false,
       error: error instanceof Error ? error.message : "Failed to delete bike.",
+    };
+  }
+}
+
+// =============================================================================
+// 3b. Duplicate Bike Action
+// =============================================================================
+
+export async function duplicateBikeAction(
+  id: string
+): Promise<ActionResponse<{ id: string }>> {
+  try {
+    await requireAdminAuth();
+
+    const source = await db.bike.findUnique({
+      where: { id },
+      include: { images: { orderBy: { order: "asc" } } },
+    });
+
+    if (!source) {
+      return { success: false, error: "Source bike not found." };
+    }
+
+    const baseSlug = generateSlug(
+      source.year,
+      source.brand,
+      source.model,
+      source.colour
+    );
+    const clonedSlug = appendSlugSuffix(baseSlug);
+
+    const cloned = await db.bike.create({
+      data: {
+        slug: clonedSlug,
+        brand: source.brand,
+        model: `${source.model} (Copy)`,
+        year: source.year,
+        price: source.price,
+        engineCC: source.engineCC,
+        odometer: source.odometer,
+        fuelType: source.fuelType,
+        transmission: source.transmission,
+        condition: source.condition,
+        ownerNumber: source.ownerNumber,
+        colour: source.colour,
+        registrationNumber: null,
+        description: source.description,
+        features: source.features,
+        isSold: false,
+        isFeatured: false,
+        rcAvailable: source.rcAvailable,
+        insuranceAvailable: source.insuranceAvailable,
+        taxPaid: source.taxPaid,
+        images: {
+          create: source.images.map((img, index) => ({
+            publicId: img.publicId,
+            url: img.url,
+            order: img.order ?? index,
+          })),
+        },
+      },
+    });
+
+    logger.info(`Bike duplicated from ${id} -> ${cloned.id}`);
+    revalidateBikeRoutes(cloned.slug);
+
+    return { success: true, data: { id: cloned.id } };
+  } catch (error) {
+    logger.error("Error duplicating bike:", error);
+    return {
+      success: false,
+      error: "Failed to duplicate bike listing.",
     };
   }
 }
@@ -295,18 +383,12 @@ export async function toggleBikeSoldAction(
       where: { id },
       data: {
         isSold,
-        // If marked as sold, automatically un-feature it
         ...(isSold && { isFeatured: false }),
       },
     });
 
     logger.info(`Bike ${id} sold status set to: ${isSold}`);
-
-    revalidatePath("/admin/bikes");
-    revalidatePath("/admin");
-    revalidatePath(`/bikes/${updatedBike.slug}`);
-    revalidatePath("/bikes");
-    revalidatePath("/");
+    revalidateBikeRoutes(updatedBike.slug, id);
 
     return {
       success: true,
@@ -358,11 +440,7 @@ export async function toggleBikeFeaturedAction(
     });
 
     logger.info(`Bike ${id} featured status set to: ${isFeatured}`);
-
-    revalidatePath("/admin/bikes");
-    revalidatePath("/admin");
-    revalidatePath("/bikes");
-    revalidatePath("/");
+    revalidateBikeRoutes(updatedBike.slug, id);
 
     return {
       success: true,
@@ -394,22 +472,22 @@ export async function getAdminBikes(params?: {
 }> {
   await requireAdminAuth();
 
-  const page = params?.page || 1;
+  const page = Math.max(1, params?.page || 1);
   const take = BIKES_PER_PAGE;
   const skip = (page - 1) * take;
 
-  // Build Prisma where query
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const where: any = {};
+  const where: Prisma.BikeWhereInput = {};
 
   if (params?.query) {
     const q = params.query.trim();
-    where.OR = [
-      { brand: { contains: q, mode: "insensitive" } },
-      { model: { contains: q, mode: "insensitive" } },
-      { registrationNumber: { contains: q, mode: "insensitive" } },
-      { colour: { contains: q, mode: "insensitive" } },
-    ];
+    if (q) {
+      where.OR = [
+        { brand: { contains: q, mode: "insensitive" } },
+        { model: { contains: q, mode: "insensitive" } },
+        { registrationNumber: { contains: q, mode: "insensitive" } },
+        { colour: { contains: q, mode: "insensitive" } },
+      ];
+    }
   }
 
   if (params?.brand && params.brand !== "all") {
@@ -454,7 +532,7 @@ export async function getAdminBikes(params?: {
 
 export interface PublicBikesQueryParams {
   query?: string;
-  brands?: string[]; // Array of selected brands
+  brands?: string[];
   minPrice?: number;
   maxPrice?: number;
   minEngineCC?: number;
@@ -464,10 +542,37 @@ export interface PublicBikesQueryParams {
   fuelType?: string[];
   transmission?: string;
   availableOnly?: boolean;
+  featuredOnly?: boolean;
   rcAvailableOnly?: boolean;
   sort?: "newest" | "price_asc" | "price_desc" | "year_desc" | "odometer_asc";
   page?: number;
   limit?: number;
+}
+
+function buildSearchConditions(rawQuery: string): Prisma.BikeWhereInput[] {
+  const tokens = rawQuery
+    .trim()
+    .split(/\s+/)
+    .filter((t) => t.length > 0)
+    .slice(0, 6);
+
+  return tokens.map((token) => {
+    const ccMatch = token.match(/^(\d{2,4})(?:cc)?$/i);
+    const numericVal = ccMatch ? parseInt(ccMatch[1], 10) : NaN;
+    const isLikelyYear = !isNaN(numericVal) && numericVal >= 1990 && numericVal <= 2030 && !/cc$/i.test(token);
+    const isLikelyCC = !isNaN(numericVal) && numericVal >= 50 && numericVal <= 2500 && !isLikelyYear;
+
+    return {
+      OR: [
+        { brand: { contains: token, mode: "insensitive" } },
+        { model: { contains: token, mode: "insensitive" } },
+        { colour: { contains: token, mode: "insensitive" } },
+        { description: { contains: token, mode: "insensitive" } },
+        ...(isLikelyCC ? [{ engineCC: numericVal }] : []),
+        ...(isLikelyYear ? [{ year: numericVal }] : []),
+      ],
+    };
+  });
 }
 
 export async function getPublicBikes(params?: PublicBikesQueryParams): Promise<{
@@ -477,42 +582,34 @@ export async function getPublicBikes(params?: PublicBikesQueryParams): Promise<{
   currentPage: number;
   brandCounts: Record<string, number>;
 }> {
-  const page = params?.page || 1;
+  const page = Math.max(1, Number.isFinite(params?.page) ? (params?.page as number) : 1);
   const take = params?.limit || BIKES_PER_PAGE;
   const skip = (page - 1) * take;
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const where: any = {};
+  const where: Prisma.BikeWhereInput = {};
+  const andConditions: Prisma.BikeWhereInput[] = [];
 
-  // Available only filter (default: true unless specified false)
   if (params?.availableOnly !== false) {
     where.isSold = false;
   }
 
-  // RC available filter
+  if (params?.featuredOnly) {
+    where.isFeatured = true;
+    where.isSold = false;
+  }
+
   if (params?.rcAvailableOnly) {
     where.rcAvailable = true;
   }
 
-  // Search query (text + engine CC integer match)
-  if (params?.query) {
-    const q = params.query.trim();
-    const parsedCC = parseInt(q, 10);
-
-    where.OR = [
-      { brand: { contains: q, mode: "insensitive" } },
-      { model: { contains: q, mode: "insensitive" } },
-      { colour: { contains: q, mode: "insensitive" } },
-      ...(isNaN(parsedCC) ? [] : [{ engineCC: parsedCC }]),
-    ];
+  if (params?.query && params.query.trim()) {
+    andConditions.push(...buildSearchConditions(params.query));
   }
 
-  // Multi-brand selection
   if (params?.brands && params.brands.length > 0) {
     where.brand = { in: params.brands };
   }
 
-  // Price range
   if (params?.minPrice !== undefined || params?.maxPrice !== undefined) {
     where.price = {};
     if (params.minPrice !== undefined && params.minPrice > 0) {
@@ -523,7 +620,6 @@ export async function getPublicBikes(params?: PublicBikesQueryParams): Promise<{
     }
   }
 
-  // Engine CC range
   if (params?.minEngineCC !== undefined || params?.maxEngineCC !== undefined) {
     where.engineCC = {};
     if (params.minEngineCC !== undefined && params.minEngineCC > 0) {
@@ -534,29 +630,27 @@ export async function getPublicBikes(params?: PublicBikesQueryParams): Promise<{
     }
   }
 
-  // Condition filter
   if (params?.condition && params.condition.length > 0) {
-    where.condition = { in: params.condition };
+    where.condition = { in: params.condition as Prisma.EnumBikeConditionFilter["in"] };
   }
 
-  // Owner Number filter
   if (params?.ownerNumber && params.ownerNumber.length > 0) {
-    where.ownerNumber = { in: params.ownerNumber };
+    where.ownerNumber = { in: params.ownerNumber as Prisma.EnumOwnerNumberFilter["in"] };
   }
 
-  // Fuel type filter
   if (params?.fuelType && params.fuelType.length > 0) {
-    where.fuelType = { in: params.fuelType };
+    where.fuelType = { in: params.fuelType as Prisma.EnumFuelTypeFilter["in"] };
   }
 
-  // Transmission filter
   if (params?.transmission && params.transmission !== "all") {
-    where.transmission = params.transmission;
+    where.transmission = params.transmission as Prisma.EnumTransmissionFilter["equals"];
   }
 
-  // Sort order mapping
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let orderBy: any = { createdAt: "desc" };
+  if (andConditions.length > 0) {
+    where.AND = andConditions;
+  }
+
+  let orderBy: Prisma.BikeOrderByWithRelationInput = { createdAt: "desc" };
   if (params?.sort === "price_asc") {
     orderBy = { price: "asc" };
   } else if (params?.sort === "price_desc") {
@@ -605,79 +699,220 @@ export async function getPublicBikes(params?: PublicBikesQueryParams): Promise<{
 // 8. Get Single Public Bike By Slug with Similar Bike Recommendations
 // =============================================================================
 
+const fetchPublicBikeBySlugCached = cache(
+  async (
+    slug: string
+  ): Promise<{
+    bike: BikeWithImages | null;
+    similarBikes: BikeWithImages[];
+  }> => {
+    const bike = await db.bike.findUnique({
+      where: { slug },
+      include: {
+        images: {
+          orderBy: { order: "asc" },
+        },
+      },
+    });
+
+    if (!bike) {
+      return { bike: null, similarBikes: [] };
+    }
+
+    const similarBikes = await db.bike.findMany({
+      where: {
+        id: { not: bike.id },
+        isSold: false,
+        OR: [
+          { brand: bike.brand },
+          {
+            price: {
+              gte: Math.max(0, bike.price - 25000),
+              lte: bike.price + 25000,
+            },
+          },
+        ],
+      },
+      include: {
+        images: {
+          orderBy: { order: "asc" },
+        },
+      },
+      take: 3,
+      orderBy: { createdAt: "desc" },
+    });
+
+    return { bike, similarBikes };
+  }
+);
+
 export async function getPublicBikeBySlug(slug: string): Promise<{
   bike: BikeWithImages | null;
   similarBikes: BikeWithImages[];
 }> {
-  const bike = await db.bike.findUnique({
-    where: { slug },
-    include: {
-      images: {
-        orderBy: { order: "asc" },
-      },
-    },
-  });
-
-  if (!bike) {
-    return { bike: null, similarBikes: [] };
-  }
-
-  // Fetch similar bikes (same brand or similar price range, excluding current bike)
-  const similarBikes = await db.bike.findMany({
-    where: {
-      id: { not: bike.id },
-      isSold: false,
-      OR: [
-        { brand: bike.brand },
-        {
-          price: {
-            gte: Math.max(0, bike.price - 25000),
-            lte: bike.price + 25000,
-          },
-        },
-      ],
-    },
-    include: {
-      images: {
-        orderBy: { order: "asc" },
-      },
-    },
-    take: 3,
-    orderBy: { createdAt: "desc" },
-  });
-
-  return { bike, similarBikes };
+  return fetchPublicBikeBySlugCached(slug);
 }
 
 // =============================================================================
 // 9. Get Homepage Data
 // =============================================================================
 
-export async function getHomepageData(): Promise<{
+const fetchHomepageDataCached = cache(async (): Promise<{
   featuredBikes: BikeWithImages[];
   latestArrivals: BikeWithImages[];
   totalAvailable: number;
-}> {
-  const [featuredBikes, latestArrivals, totalAvailable] = await Promise.all([
-    db.bike.findMany({
-      where: { isFeatured: true, isSold: false },
-      take: 6,
-      orderBy: { createdAt: "desc" },
-      include: { images: { orderBy: { order: "asc" } } },
-    }),
-    db.bike.findMany({
-      where: { isSold: false },
-      take: 6,
-      orderBy: { createdAt: "desc" },
-      include: { images: { orderBy: { order: "asc" } } },
-    }),
-    db.bike.count({ where: { isSold: false } }),
-  ]);
+  brandCounts: Record<string, number>;
+}> => {
+  const [featuredBikes, latestArrivals, totalAvailable, allBrands] =
+    await Promise.all([
+      db.bike.findMany({
+        where: { isFeatured: true, isSold: false },
+        take: 6,
+        orderBy: { createdAt: "desc" },
+        include: { images: { orderBy: { order: "asc" } } },
+      }),
+      db.bike.findMany({
+        where: { isSold: false },
+        take: 6,
+        orderBy: { createdAt: "desc" },
+        include: { images: { orderBy: { order: "asc" } } },
+      }),
+      db.bike.count({ where: { isSold: false } }),
+      db.bike.groupBy({
+        by: ["brand"],
+        where: { isSold: false },
+        _count: { brand: true },
+      }),
+    ]);
+
+  const brandCounts: Record<string, number> = {};
+  allBrands.forEach((item) => {
+    brandCounts[item.brand] = item._count.brand;
+  });
 
   return {
     featuredBikes,
     latestArrivals,
     totalAvailable,
+    brandCounts,
+  };
+});
+
+export async function getHomepageData(): Promise<{
+  featuredBikes: BikeWithImages[];
+  latestArrivals: BikeWithImages[];
+  totalAvailable: number;
+  brandCounts: Record<string, number>;
+}> {
+  return fetchHomepageDataCached();
+}
+
+// =============================================================================
+// 10. Get Bikes By IDs (for Favourites & Compare localStorage sync)
+// =============================================================================
+
+export async function getBikesByIds(
+  ids: string[]
+): Promise<BikeWithImages[]> {
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return [];
+  }
+
+  const sanitizedIds = Array.from(
+    new Set(
+      ids.filter((id) => typeof id === "string" && id.trim().length > 0)
+    )
+  ).slice(0, 24);
+
+  if (sanitizedIds.length === 0) {
+    return [];
+  }
+
+  const bikes = await db.bike.findMany({
+    where: {
+      id: { in: sanitizedIds },
+    },
+    include: {
+      images: {
+        orderBy: { order: "asc" },
+      },
+    },
+  });
+
+  // Preserve the user's saved/selected order
+  const byId = new Map(bikes.map((b) => [b.id, b]));
+  return sanitizedIds
+    .map((id) => byId.get(id))
+    .filter((b): b is BikeWithImages => Boolean(b));
+}
+
+// =============================================================================
+// 11. Admin Dashboard Analytics & Aggregations
+// =============================================================================
+
+export async function getAdminDashboardStats(): Promise<{
+  totalBikes: number;
+  availableBikes: number;
+  soldBikes: number;
+  featuredBikes: number;
+  availableInventoryValue: number;
+  soldRevenueValue: number;
+  averageAvailablePrice: number;
+  brandDistribution: { brand: string; count: number }[];
+  recentBikes: BikeWithImages[];
+}> {
+  await requireAdminAuth();
+
+  const [
+    totalBikes,
+    availableBikes,
+    soldBikes,
+    featuredBikes,
+    availableAgg,
+    soldAgg,
+    brandGroups,
+    recentBikes,
+  ] = await Promise.all([
+    db.bike.count(),
+    db.bike.count({ where: { isSold: false } }),
+    db.bike.count({ where: { isSold: true } }),
+    db.bike.count({ where: { isFeatured: true, isSold: false } }),
+    db.bike.aggregate({
+      where: { isSold: false },
+      _sum: { price: true },
+      _avg: { price: true },
+    }),
+    db.bike.aggregate({
+      where: { isSold: true },
+      _sum: { price: true },
+    }),
+    db.bike.groupBy({
+      by: ["brand"],
+      where: { isSold: false },
+      _count: { brand: true },
+      orderBy: { _count: { brand: "desc" } },
+      take: 6,
+    }),
+    db.bike.findMany({
+      take: 5,
+      orderBy: { createdAt: "desc" },
+      include: { images: { take: 1, orderBy: { order: "asc" } } },
+    }),
+  ]);
+
+  return {
+    totalBikes,
+    availableBikes,
+    soldBikes,
+    featuredBikes,
+    availableInventoryValue: availableAgg._sum.price || 0,
+    soldRevenueValue: soldAgg._sum.price || 0,
+    averageAvailablePrice: Math.round(availableAgg._avg.price || 0),
+    brandDistribution: brandGroups.map((g) => ({
+      brand: g.brand,
+      count: g._count.brand,
+    })),
+    recentBikes,
   };
 }
 

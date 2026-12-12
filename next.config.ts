@@ -16,6 +16,12 @@ const cspHeader = `
 `.replace(/\s{2,}/g, " ").trim();
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  compress: true,
+  experimental: {
+    optimizePackageImports: ["lucide-react", "framer-motion"],
+  },
+
   // ─── Headers ─────────────────────────────────────────────────────────────
   async headers() {
     return [
@@ -54,6 +60,9 @@ const nextConfig: NextConfig = {
   // ─── Images ────────────────────────────────────────────────────────────
   images: {
     formats: ["image/avif", "image/webp"],
+    deviceSizes: [360, 480, 640, 750, 828, 1080, 1200, 1920],
+    imageSizes: [64, 96, 128, 256, 384],
+    minimumCacheTTL: 86400,
     remotePatterns: [
       {
         protocol: "https",

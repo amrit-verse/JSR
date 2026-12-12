@@ -3,7 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { AlertTriangle, RefreshCw, Home } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 interface ErrorProps {
   error: Error & { digest?: string };
@@ -16,7 +17,7 @@ export default function GlobalError({ error, reset }: ErrorProps): React.JSX.Ele
   }, [error]);
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-background p-6 text-center">
+    <div className="min-h-dvh flex flex-col items-center justify-center bg-background p-6 text-center">
       <div className="max-w-md space-y-6">
         <div className="h-20 w-20 rounded-full bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto shadow-sm">
           <AlertTriangle className="h-10 w-10" />
@@ -35,16 +36,20 @@ export default function GlobalError({ error, reset }: ErrorProps): React.JSX.Ele
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-          <Button onClick={() => reset()} className="bg-saffron-500 hover:bg-saffron-600 text-white font-bold gap-2">
+          <Button onClick={() => reset()} className="bg-saffron-500 hover:bg-saffron-600 text-white font-bold gap-2 cursor-pointer">
             <RefreshCw className="h-4 w-4" />
             <span>Try Again</span>
           </Button>
 
-          <Link href="/">
-            <Button variant="outline" className="border-border font-bold gap-2 cursor-pointer">
-              <Home className="h-4 w-4" />
-              <span>Go Home</span>
-            </Button>
+          <Link
+            href="/"
+            className={cn(
+              buttonVariants({ variant: "outline" }),
+              "border-border font-bold gap-2"
+            )}
+          >
+            <Home className="h-4 w-4" />
+            <span>Go Home</span>
           </Link>
         </div>
       </div>

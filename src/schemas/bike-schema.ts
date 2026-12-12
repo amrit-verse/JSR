@@ -28,7 +28,7 @@ export const bikeCreateSchema = z.object({
     .number()
     .int("Year must be a whole number")
     .min(1990, "Year must be 1990 or later")
-    .max(new Date().getFullYear(), "Year cannot be in the future"),
+    .max(new Date().getFullYear() + 1, "Year cannot be in the distant future"),
   price: z
     .number()
     .int("Price must be a whole number")
@@ -73,6 +73,7 @@ export const bikeCreateSchema = z.object({
     .max(2000, "Description must be at most 2000 characters")
     .trim(),
   features: z.array(z.string().trim().min(1)),
+  isSold: z.boolean().optional(),
   isFeatured: z.boolean(),
   rcAvailable: z.boolean(),
   insuranceAvailable: z.boolean(),

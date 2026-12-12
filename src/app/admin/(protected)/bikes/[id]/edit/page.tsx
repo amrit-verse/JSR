@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { BikeForm } from "@/components/admin/bike-form";
 
 export const metadata = {
-  title: "Edit Bike — Admin",
+  title: "Edit Bike",
   description: "Edit vehicle specs and photos.",
 };
 

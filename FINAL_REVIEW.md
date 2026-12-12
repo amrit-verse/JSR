@@ -14,11 +14,11 @@
 
 | Location | Issue Found | Fix Applied |
 |---|---|---|
-| `src/lib/constants.ts` | `phone` and `whatsapp` had placeholder `+91XXXXXXXXXX` | Updated to `+919934212567` |
+| `src/lib/constants.ts` | `phone` and `whatsapp` had placeholder `+91XXXXXXXXXX` | Updated to `+917979996299` & `+916203777760` |
 | `src/lib/constants.ts` | `address` was generic `"Muzaffarpur, Bihar, India"` | Updated to `"Gobarsahi Chowk, Muzaffarpur, Bihar 842001"` |
 | `src/lib/constants.ts` | Opening hours was `"Mon - Sat: 9:00 AM - 7:00 PM"` (wrong closing time, ASCII dash) | Updated to `"Mon – Sat: 9:00 AM – 7:30 PM (Sun: Closed)"` with en-dash |
 | `prisma/seed.ts` | Opening hours was `"Mon - Sat: 9:00 AM - 7:30 PM, Sun: Closed"` (ASCII dashes, wrong format) | Updated to `"Mon – Sat: 9:00 AM – 7:30 PM (Sun: Closed)"` |
-| `prisma/seed.ts` | Had fake social media links (`facebook.com/jsrbikepoint`, `instagram.com/jsrbikepoint`) | Removed — no real social accounts exist |
+| `prisma/seed.ts` | Had old placeholder social media links (`facebook.com/jsrbikepoint`, `instagram.com/jsrbikepoint`) | Updated to official Facebook (`61578118295391`) & Instagram (`@jsrbike`) URLs |
 | `src/lib/metadata.ts` | App description began with "Premium…" — generic marketing word | Rewritten to natural factual language |
 | `src/lib/metadata.ts` | OG/Twitter title used "Premium Second-Hand Bikes" | Changed to "Verified Second-Hand Bikes" |
 | `src/components/layout/footer.tsx` | Footer Quick Links column missing `/about`, `/contact`, `/privacy-policy`, `/terms`, `/favourites`, `/compare` — links hit 404 | All links added with correct hrefs |
@@ -27,8 +27,8 @@
 | `robots.ts` | ✅ Correct — disallows `/admin/` and `/api/` | No change needed |
 | `sitemap.ts` | Missing `/about` and `/contact` static routes | Added both with correct priorities |
 | `src/app/layout.tsx` | ✅ Correct Vercel Analytics + Speed Insights included | No change needed |
-| Bike detail page | ✅ Phone `+91 99342 12567` and WhatsApp correctly hardcoded | No change needed |
-| Header `tel:` link | ✅ Correct `+919934212567` | No change needed |
+| Bike detail page | ✅ Phone `+91 79799 96299` / `+91 62037 77760` and WhatsApp updated | Uses dealership settings |
+| Header `tel:` link | ✅ Direct call to `+917979996299` & `+916203777760` | Works on all viewports |
 
 ---
 
@@ -65,8 +65,8 @@
 | Bike filter sidebar | ✅ Multi-select brand/condition/owner/fuel filters functional | Filter state correctly reflected in URL params |
 | Empty states (inventory, favourites, compare) | ✅ Clear, helpful, with actionable CTA buttons | No broken empty state |
 | Bike gallery | ✅ Touch-swipe compatible, keyboard arrow navigation | Works across viewports |
-| WhatsApp CTA | ✅ Pre-filled message includes bike name and price | Direct to `wa.me/919934212567` |
-| Phone CTA | ✅ `tel:+919934212567` on both header and bike detail | Works on mobile |
+| WhatsApp CTA | ✅ Pre-filled message includes bike name and price | Direct to `wa.me/916203777760` |
+| Phone CTA | ✅ `tel:+917979996299` & `tel:+916203777760` on header and bike detail | Works on mobile |
 | Google Maps link | ✅ Present in footer and contact page | Correct Gobarsahi Chowk URL |
 | Breadcrumb on bike detail | ✅ Home → Inventory → Bike Name | Accessible `aria-label="Breadcrumb"` |
 | Pagination controls | ✅ Previous/Next with disabled states | Correct behaviour |
@@ -232,8 +232,8 @@
 - [x] All mobile nav links resolve correctly
 - [x] Correct business name, address, phone on all public-facing surfaces
 - [x] Correct opening hours on all public-facing surfaces
-- [x] Real phone number `+91 99342 12567` on header, footer, contact, bike detail
-- [x] Real WhatsApp number `+91 99342 12567` with pre-filled message
+- [x] Real phone numbers `+91 79799 96299` & `+91 62037 77760` on header, footer, contact, bike detail
+- [x] Real WhatsApp number `+91 62037 77760` with pre-filled message
 - [x] Google Maps link to Gobarsahi Chowk correct
 - [x] Admin login protected — not reachable without credentials
 - [x] Production seed: admin account + business settings only (no sample bikes)

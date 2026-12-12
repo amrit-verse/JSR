@@ -22,22 +22,39 @@ export function getOptimizedCloudinaryUrl(
     height?: number;
     quality?: string | number;
     crop?: "fill" | "fit" | "limit" | "thumb" | "scale";
+    format?: "auto" | "jpg" | "png" | "webp";
   }
 ): string {
   if (!url || !url.includes("res.cloudinary.com")) {
     return url;
   }
 
-  const { width, height, quality = "auto", crop = "fill" } = options || {};
-  const transformations: string[] = ["f_auto", `q_${quality}`];
+  // Avoid injecting duplicate transformation segments
+  if (/\/upload\/[^/]*(?:f_auto|f_jpg|q_auto|w_\d+)/.test(url)) {
+    return url;
+  }
 
-  if (width) {transformations.push(`w_${width}`);}
-  if (height) {transformations.push(`h_${height}`);}
-  if (width || height) {transformations.push(`c_${crop}`);}
+  const {
+    width,
+    height,
+    quality = "auto",
+    crop = "fill",
+    format = "auto",
+  } = options || {};
+  const transformations: string[] = [`f_${format}`, `q_${quality}`];
+
+  if (width) {
+    transformations.push(`w_${width}`);
+  }
+  if (height) {
+    transformations.push(`h_${height}`);
+  }
+  if (width || height) {
+    transformations.push(`c_${crop}`);
+  }
 
   const transformString = transformations.join(",");
 
-  // Insert transformations into Cloudinary URL path after /upload/
   if (url.includes("/upload/")) {
     return url.replace("/upload/", `/upload/${transformString}/`);
   }

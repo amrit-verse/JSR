@@ -4,69 +4,102 @@ import * as React from "react";
 import Image from "next/image";
 import { Maximize2, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  getOptimizedCloudinaryUrl,
+  BLUR_IMAGE_DATA_URL,
+} from "@/lib/cloudinary-utils";
 
 interface BikeGalleryProps {
   images: { url: string; publicId: string }[];
   title: string;
 }
 
-export function BikeGallery({ images, title }: BikeGalleryProps): React.JSX.Element {
+export function BikeGallery({
+  images,
+  title,
+}: BikeGalleryProps): React.JSX.Element {
   const [selectedIndex, setSelectedIndex] = React.useState<number>(0);
   const [isFullscreen, setIsFullscreen] = React.useState<boolean>(false);
 
-  // Swipe gesture tracking
   const touchStartX = React.useRef<number>(0);
   const touchEndX = React.useRef<number>(0);
 
   const fallbackImage =
     "https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&q=80&w=1200";
 
-  const galleryImages =
-    images.length > 0
-      ? images
-      : [{ url: fallbackImage, publicId: "fallback" }];
+  const galleryImages = React.useMemo(
+    () =>
+      images.length > 0
+        ? images
+        : [{ url: fallbackImage, publicId: "fallback" }],
+    [images]
+  );
 
   const currentImage = galleryImages[selectedIndex] || galleryImages[0];
+  const mainOptimizedUrl = getOptimizedCloudinaryUrl(currentImage.url, {
+    width: 1200,
+    quality: "auto",
+  });
+  const fullscreenOptimizedUrl = getOptimizedCloudinaryUrl(currentImage.url, {
+    width: 1600,
+    quality: "auto",
+  });
 
-  const handleNext = () => {
+  const handleNext = React.useCallback((): void => {
     setSelectedIndex((prev) => (prev + 1) % galleryImages.length);
-  };
+  }, [galleryImages.length]);
 
-  const handlePrev = () => {
-    setSelectedIndex((prev) => (prev - 1 + galleryImages.length) % galleryImages.length);
-  };
+  const handlePrev = React.useCallback((): void => {
+    setSelectedIndex(
+      (prev) => (prev - 1 + galleryImages.length) % galleryImages.length
+    );
+  }, [galleryImages.length]);
 
-  // Keyboard navigation when in fullscreen
+  // Keyboard navigation + body scroll lock when fullscreen lightbox is open
   React.useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isFullscreen) {return;}
-      if (e.key === "Escape") {setIsFullscreen(false);}
-      if (e.key === "ArrowRight") {handleNext();}
-      if (e.key === "ArrowLeft") {handlePrev();}
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isFullscreen]);
+    if (!isFullscreen) {
+      return;
+    }
 
-  // Touch Swipe Handlers
-  const handleTouchStart = (e: React.TouchEvent) => {
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") {
+        setIsFullscreen(false);
+      } else if (e.key === "ArrowRight") {
+        handleNext();
+      } else if (e.key === "ArrowLeft") {
+        handlePrev();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isFullscreen, handleNext, handlePrev]);
+
+  const handleTouchStart = (e: React.TouchEvent): void => {
     touchStartX.current = e.targetTouches[0].clientX;
+    touchEndX.current = 0;
   };
 
-  const handleTouchMove = (e: React.TouchEvent) => {
+  const handleTouchMove = (e: React.TouchEvent): void => {
     touchEndX.current = e.targetTouches[0].clientX;
   };
 
-  const handleTouchEnd = () => {
-    if (!touchStartX.current || !touchEndX.current) {return;}
+  const handleTouchEnd = (): void => {
+    if (!touchStartX.current || !touchEndX.current) {
+      return;
+    }
     const distance = touchStartX.current - touchEndX.current;
     const minSwipeDistance = 40;
 
     if (distance > minSwipeDistance) {
-      // Swiped Left -> Next Image
       handleNext();
     } else if (distance < -minSwipeDistance) {
-      // Swiped Right -> Previous Image
       handlePrev();
     }
 
@@ -76,25 +109,27 @@ export function BikeGallery({ images, title }: BikeGalleryProps): React.JSX.Elem
 
   return (
     <div className="space-y-3">
-      {/* Main Showcase Image */}
+      {/* Main Showcase Image — Balanced across portrait phones, landscape & laptops */}
       <div
-        className="relative aspect-[16/10] sm:aspect-[16/9] w-full overflow-hidden rounded-2xl bg-black border border-border shadow-card group select-none cursor-pointer"
+        className="relative aspect-[4/3] sm:aspect-[16/10] max-h-[62svh] w-full overflow-hidden rounded-2xl bg-muted/70 dark:bg-charcoal-950 border border-border shadow-card group select-none cursor-pointer"
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
       >
         <Image
-          src={currentImage.url}
+          src={mainOptimizedUrl}
           alt={`${title} - Photo ${selectedIndex + 1}`}
           fill
           priority
-          sizes="(max-width: 1024px) 100vw, 60vw"
+          placeholder="blur"
+          blurDataURL={BLUR_IMAGE_DATA_URL}
+          sizes="(max-width: 1024px) 100vw, 58vw"
           className="object-cover transition-transform duration-300"
           onClick={() => setIsFullscreen(true)}
         />
 
         {/* Counter Badge */}
-        <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-md text-white text-xs font-semibold px-3 py-1 rounded-full border border-white/20 z-10">
+        <div className="absolute top-3 left-3 bg-black/65 backdrop-blur-md text-white text-xs font-semibold px-3 py-1 rounded-full border border-white/20 z-10 pointer-events-none">
           {selectedIndex + 1} / {galleryImages.length}
         </div>
 
@@ -104,13 +139,13 @@ export function BikeGallery({ images, title }: BikeGalleryProps): React.JSX.Elem
           variant="secondary"
           size="icon"
           onClick={() => setIsFullscreen(true)}
-          className="absolute top-3 right-3 h-9 w-9 rounded-full bg-black/60 hover:bg-black/80 text-white backdrop-blur-md border border-white/20 transition-all z-10 cursor-pointer"
+          className="absolute top-3 right-3 h-9 w-9 rounded-full bg-black/65 hover:bg-black/85 text-white backdrop-blur-md border border-white/20 transition-all z-10 cursor-pointer"
           aria-label="Expand image fullscreen"
         >
           <Maximize2 className="h-4 w-4" />
         </Button>
 
-        {/* Previous / Next Arrows (on hover or touch) */}
+        {/* Previous / Next Arrows */}
         {galleryImages.length > 1 && (
           <>
             <Button
@@ -121,7 +156,7 @@ export function BikeGallery({ images, title }: BikeGalleryProps): React.JSX.Elem
                 e.stopPropagation();
                 handlePrev();
               }}
-              className="absolute left-3 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-black/60 hover:bg-black/80 text-white backdrop-blur-md border border-white/20 transition-all opacity-90 sm:opacity-0 sm:group-hover:opacity-100 z-10 cursor-pointer"
+              className="absolute left-3 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-black/65 hover:bg-black/85 text-white backdrop-blur-md border border-white/20 transition-all opacity-90 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 z-10 cursor-pointer"
               aria-label="Previous photo"
             >
               <ChevronLeft className="h-5 w-5" />
@@ -135,7 +170,7 @@ export function BikeGallery({ images, title }: BikeGalleryProps): React.JSX.Elem
                 e.stopPropagation();
                 handleNext();
               }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-black/60 hover:bg-black/80 text-white backdrop-blur-md border border-white/20 transition-all opacity-90 sm:opacity-0 sm:group-hover:opacity-100 z-10 cursor-pointer"
+              className="absolute right-3 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-black/65 hover:bg-black/85 text-white backdrop-blur-md border border-white/20 transition-all opacity-90 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 z-10 cursor-pointer"
               aria-label="Next photo"
             >
               <ChevronRight className="h-5 w-5" />
@@ -152,17 +187,24 @@ export function BikeGallery({ images, title }: BikeGalleryProps): React.JSX.Elem
               key={img.publicId || index}
               type="button"
               onClick={() => setSelectedIndex(index)}
-              className={`relative h-16 w-20 shrink-0 overflow-hidden rounded-xl border-2 transition-all cursor-pointer ${
+              aria-label={`View photo ${index + 1}`}
+              aria-pressed={selectedIndex === index}
+              className={`relative h-14 w-18 sm:h-16 sm:w-22 shrink-0 overflow-hidden rounded-xl border-2 transition-all cursor-pointer ${
                 selectedIndex === index
-                  ? "border-saffron-500 ring-2 ring-saffron-500/30 opacity-100 scale-105"
+                  ? "border-saffron-500 ring-2 ring-saffron-500/30 opacity-100"
                   : "border-border opacity-70 hover:opacity-100"
               }`}
             >
               <Image
-                src={img.url}
-                alt={`Thumbnail ${index + 1}`}
+                src={getOptimizedCloudinaryUrl(img.url, {
+                  width: 180,
+                  height: 135,
+                  crop: "fill",
+                  quality: "auto",
+                })}
+                alt={`${title} thumbnail ${index + 1}`}
                 fill
-                sizes="80px"
+                sizes="88px"
                 className="object-cover"
               />
             </button>
@@ -172,10 +214,15 @@ export function BikeGallery({ images, title }: BikeGalleryProps): React.JSX.Elem
 
       {/* Fullscreen Modal View */}
       {isFullscreen && (
-        <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col justify-between p-4 sm:p-6 animate-in fade-in duration-200">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${title} image gallery`}
+          className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col justify-between p-4 sm:p-6 pb-safe animate-in fade-in duration-200"
+        >
           {/* Top Control Bar */}
-          <div className="flex items-center justify-between text-white z-10">
-            <span className="text-sm font-semibold">
+          <div className="flex items-center justify-between gap-3 text-white z-10">
+            <span className="text-xs sm:text-sm font-semibold truncate">
               {title} ({selectedIndex + 1} of {galleryImages.length})
             </span>
             <Button
@@ -183,7 +230,8 @@ export function BikeGallery({ images, title }: BikeGalleryProps): React.JSX.Elem
               variant="ghost"
               size="icon"
               onClick={() => setIsFullscreen(false)}
-              className="h-10 w-10 rounded-full text-white hover:bg-white/20 cursor-pointer"
+              aria-label="Close fullscreen gallery"
+              className="h-10 w-10 rounded-full text-white hover:bg-white/20 shrink-0 cursor-pointer"
             >
               <X className="h-6 w-6" />
             </Button>
@@ -191,15 +239,15 @@ export function BikeGallery({ images, title }: BikeGalleryProps): React.JSX.Elem
 
           {/* Fullscreen Image Container */}
           <div
-            className="relative flex-1 w-full max-w-5xl mx-auto my-auto overflow-hidden flex items-center justify-center select-none"
+            className="relative flex-1 w-full max-w-6xl mx-auto my-2 overflow-hidden flex items-center justify-center select-none"
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
           >
-            <div className="relative h-full w-full max-h-[80vh]">
+            <div className="relative h-full w-full max-h-[76dvh]">
               <Image
-                src={currentImage.url}
-                alt={`${title} Fullscreen`}
+                src={fullscreenOptimizedUrl}
+                alt={`${title} Fullscreen photo ${selectedIndex + 1}`}
                 fill
                 sizes="100vw"
                 className="object-contain"
@@ -214,7 +262,8 @@ export function BikeGallery({ images, title }: BikeGalleryProps): React.JSX.Elem
                   variant="secondary"
                   size="icon"
                   onClick={handlePrev}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 h-12 w-12 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/20 cursor-pointer"
+                  aria-label="Previous fullscreen photo"
+                  className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 h-11 w-11 sm:h-12 sm:w-12 rounded-full bg-black/65 hover:bg-black/85 text-white border border-white/20 cursor-pointer"
                 >
                   <ChevronLeft className="h-6 w-6" />
                 </Button>
@@ -224,7 +273,8 @@ export function BikeGallery({ images, title }: BikeGalleryProps): React.JSX.Elem
                   variant="secondary"
                   size="icon"
                   onClick={handleNext}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 h-12 w-12 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/20 cursor-pointer"
+                  aria-label="Next fullscreen photo"
+                  className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 h-11 w-11 sm:h-12 sm:w-12 rounded-full bg-black/65 hover:bg-black/85 text-white border border-white/20 cursor-pointer"
                 >
                   <ChevronRight className="h-6 w-6" />
                 </Button>
@@ -234,17 +284,31 @@ export function BikeGallery({ images, title }: BikeGalleryProps): React.JSX.Elem
 
           {/* Bottom Thumbnail Bar in Fullscreen */}
           {galleryImages.length > 1 && (
-            <div className="flex items-center justify-center gap-2 overflow-x-auto py-2 z-10">
+            <div className="flex items-center justify-center gap-2 overflow-x-auto py-2 z-10 scrollbar-none">
               {galleryImages.map((img, index) => (
                 <button
                   key={img.publicId || index}
                   type="button"
                   onClick={() => setSelectedIndex(index)}
-                  className={`relative h-14 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-all cursor-pointer ${
-                    selectedIndex === index ? "border-saffron-500 ring-2 ring-saffron-500" : "border-transparent opacity-50"
+                  aria-label={`Select fullscreen photo ${index + 1}`}
+                  className={`relative h-12 w-16 sm:h-14 sm:w-18 shrink-0 overflow-hidden rounded-lg border-2 transition-all cursor-pointer ${
+                    selectedIndex === index
+                      ? "border-saffron-500 ring-2 ring-saffron-500 opacity-100"
+                      : "border-transparent opacity-50 hover:opacity-80"
                   }`}
                 >
-                  <Image src={img.url} alt="Thumb" fill sizes="64px" className="object-cover" />
+                  <Image
+                    src={getOptimizedCloudinaryUrl(img.url, {
+                      width: 160,
+                      height: 120,
+                      crop: "fill",
+                      quality: "auto",
+                    })}
+                    alt={`Thumbnail ${index + 1}`}
+                    fill
+                    sizes="72px"
+                    className="object-cover"
+                  />
                 </button>
               ))}
             </div>

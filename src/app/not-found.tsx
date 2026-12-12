@@ -1,15 +1,17 @@
 import * as React from "react";
 import Link from "next/link";
 import { Bike, Home } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export const metadata = {
   title: "Page Not Found (404)",
+  robots: { index: false, follow: false },
 };
 
 export default function NotFound(): React.JSX.Element {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-background p-6 text-center">
+    <div className="min-h-dvh flex flex-col items-center justify-center bg-background p-6 text-center">
       <div className="max-w-md space-y-6">
         {/* Visual Badge */}
         <div className="h-20 w-20 rounded-full bg-saffron-500/10 text-saffron-500 flex items-center justify-center mx-auto shadow-sm">
@@ -29,18 +31,26 @@ export default function NotFound(): React.JSX.Element {
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-          <Link href="/">
-            <Button className="bg-saffron-500 hover:bg-saffron-600 text-white font-bold gap-2 cursor-pointer">
-              <Home className="h-4 w-4" />
-              <span>Back to Home</span>
-            </Button>
+          <Link
+            href="/"
+            className={cn(
+              buttonVariants(),
+              "bg-saffron-500 hover:bg-saffron-600 text-white font-bold gap-2"
+            )}
+          >
+            <Home className="h-4 w-4" />
+            <span>Back to Home</span>
           </Link>
 
-          <Link href="/bikes">
-            <Button variant="outline" className="border-border font-bold gap-2 cursor-pointer">
-              <Bike className="h-4 w-4" />
-              <span>Browse Inventory</span>
-            </Button>
+          <Link
+            href="/bikes"
+            className={cn(
+              buttonVariants({ variant: "outline" }),
+              "border-border font-bold gap-2"
+            )}
+          >
+            <Bike className="h-4 w-4" />
+            <span>Browse Inventory</span>
           </Link>
         </div>
       </div>

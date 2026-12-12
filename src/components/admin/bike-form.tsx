@@ -1,27 +1,51 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { bikeCreateSchema, type BikeCreateInput } from "@/schemas/bike-schema";
 import { createBikeAction, updateBikeAction } from "@/actions/bike-actions";
-import { ImageUploader, type UploadedImage } from "@/components/admin/image-uploader";
-import { BIKE_BRANDS, FUEL_TYPE_LABELS, TRANSMISSION_LABELS, CONDITION_LABELS, OWNER_NUMBER_LABELS } from "@/lib/constants";
-import { Button } from "@/components/ui/button";
+import {
+  ImageUploader,
+  type UploadedImage,
+} from "@/components/admin/image-uploader";
+import {
+  BIKE_BRANDS,
+  FUEL_TYPE_LABELS,
+  TRANSMISSION_LABELS,
+  CONDITION_LABELS,
+  OWNER_NUMBER_LABELS,
+} from "@/lib/constants";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { ArrowLeft, Save, Plus, X } from "lucide-react";
-import Link from "next/link";
+import { ArrowLeft, Save, Plus, X, ExternalLink } from "lucide-react";
 
 interface BikeFormProps {
   initialData?: {
     id: string;
+    slug?: string;
     brand: string;
     model: string;
     year: number;
@@ -36,6 +60,7 @@ interface BikeFormProps {
     registrationNumber?: string | null;
     description: string;
     features: string[];
+    isSold?: boolean;
     isFeatured: boolean;
     rcAvailable: boolean;
     insuranceAvailable: boolean;
@@ -46,7 +71,7 @@ interface BikeFormProps {
 
 export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
   const router = useRouter();
-  const isEditing = !!initialData;
+  const isEditing = Boolean(initialData);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [featureInput, setFeatureInput] = React.useState("");
 
@@ -60,21 +85,28 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
   } = useForm<BikeCreateInput>({
     resolver: zodResolver(bikeCreateSchema),
     defaultValues: {
-      brand: (initialData?.brand as unknown as BikeCreateInput["brand"]) || "Hero",
+      brand: (initialData?.brand as BikeCreateInput["brand"]) || "Hero",
       model: initialData?.model || "",
       year: initialData?.year || new Date().getFullYear(),
       price: initialData?.price || 50000,
       engineCC: initialData?.engineCC || 125,
       odometer: initialData?.odometer || 15000,
-      fuelType: (initialData?.fuelType as unknown as BikeCreateInput["fuelType"]) || "PETROL",
-      transmission: (initialData?.transmission as unknown as BikeCreateInput["transmission"]) || "MANUAL",
-      condition: (initialData?.condition as unknown as BikeCreateInput["condition"]) || "EXCELLENT",
-      ownerNumber: (initialData?.ownerNumber as unknown as BikeCreateInput["ownerNumber"]) || "FIRST",
+      fuelType:
+        (initialData?.fuelType as BikeCreateInput["fuelType"]) || "PETROL",
+      transmission:
+        (initialData?.transmission as BikeCreateInput["transmission"]) ||
+        "MANUAL",
+      condition:
+        (initialData?.condition as BikeCreateInput["condition"]) ||
+        "EXCELLENT",
+      ownerNumber:
+        (initialData?.ownerNumber as BikeCreateInput["ownerNumber"]) || "FIRST",
       colour: initialData?.colour || "",
       registrationNumber: initialData?.registrationNumber || "",
       description: initialData?.description || "",
       features: initialData?.features || [],
-      isFeatured: initialData?.isFeatured || false,
+      isSold: initialData?.isSold ?? false,
+      isFeatured: initialData?.isFeatured ?? false,
       rcAvailable: initialData?.rcAvailable ?? true,
       insuranceAvailable: initialData?.insuranceAvailable ?? true,
       taxPaid: initialData?.taxPaid ?? true,
@@ -83,6 +115,7 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
   });
 
   const featuresList = watch("features") || [];
+  const isSoldValue = watch("isSold");
 
   const handleAddFeature = (): void => {
     const trimmed = featureInput.trim();
@@ -130,28 +163,55 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-8 max-w-5xl mx-auto">
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      className="space-y-8 max-w-5xl mx-auto"
+    >
       {/* Top Header Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <Link href="/admin/bikes">
-            <Button variant="outline" size="icon" className="h-9 w-9 border-border">
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
+          <Link
+            href="/admin/bikes"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "icon" }),
+              "h-9 w-9 border-border"
+            )}
+            aria-label="Back to bike listings"
+          >
+            <ArrowLeft className="h-4 w-4" />
           </Link>
           <div>
             <h1 className="text-2xl font-heading font-bold text-foreground">
               {isEditing ? "Edit Bike Listing" : "Add New Bike"}
             </h1>
             <p className="text-xs text-muted-foreground">
-              {isEditing ? `Updating ${initialData.brand} ${initialData.model}` : "Fill in specs and photos to create listing"}
+              {isEditing
+                ? `Updating ${initialData?.brand} ${initialData?.model}`
+                : "Fill in specs and photos to create listing"}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <Link href="/admin/bikes">
-            <Button variant="outline" type="button">Cancel</Button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {isEditing && initialData?.slug && (
+            <Link
+              href={`/bikes/${initialData.slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "gap-1.5"
+              )}
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span>View Public</span>
+            </Link>
+          )}
+          <Link
+            href="/admin/bikes"
+            className={cn(buttonVariants({ variant: "outline" }))}
+          >
+            Cancel
           </Link>
           <Button
             type="submit"
@@ -159,7 +219,13 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
             className="bg-saffron-500 hover:bg-saffron-600 text-white font-semibold gap-2 cursor-pointer"
           >
             <Save className="h-4 w-4" />
-            <span>{isSubmitting ? "Saving..." : isEditing ? "Update Bike" : "Create Bike"}</span>
+            <span>
+              {isSubmitting
+                ? "Saving..."
+                : isEditing
+                  ? "Update Bike"
+                  : "Create Bike"}
+            </span>
           </Button>
         </div>
       </div>
@@ -171,8 +237,12 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
           {/* Photos Upload Section */}
           <Card className="border-border shadow-sm">
             <CardHeader>
-              <CardTitle className="text-base font-heading font-bold">Vehicle Photos</CardTitle>
-              <CardDescription>Upload high resolution photos of the bike.</CardDescription>
+              <CardTitle className="text-base font-heading font-bold">
+                Vehicle Photos
+              </CardTitle>
+              <CardDescription>
+                Upload high resolution photos of the bike.
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <Controller
@@ -192,11 +262,12 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
           {/* Basic Details Section */}
           <Card className="border-border shadow-sm">
             <CardHeader>
-              <CardTitle className="text-base font-heading font-bold">Basic Vehicle Details</CardTitle>
+              <CardTitle className="text-base font-heading font-bold">
+                Basic Vehicle Details
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Brand */}
                 <div className="space-y-2">
                   <Label htmlFor="brand">Manufacturer / Brand</Label>
                   <Controller
@@ -204,7 +275,7 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
                     control={control}
                     render={({ field }) => (
                       <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger id="brand">
+                        <SelectTrigger id="brand" className="w-full">
                           <SelectValue placeholder="Select Brand" />
                         </SelectTrigger>
                         <SelectContent>
@@ -217,10 +288,13 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
                       </Select>
                     )}
                   />
-                  {errors.brand && <p className="text-xs text-destructive">{errors.brand.message}</p>}
+                  {errors.brand && (
+                    <p className="text-xs text-destructive">
+                      {errors.brand.message}
+                    </p>
+                  )}
                 </div>
 
-                {/* Model */}
                 <div className="space-y-2">
                   <Label htmlFor="model">Model Name</Label>
                   <Input
@@ -228,12 +302,15 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
                     placeholder="e.g. CB Shine, Pulsar 150"
                     {...register("model")}
                   />
-                  {errors.model && <p className="text-xs text-destructive">{errors.model.message}</p>}
+                  {errors.model && (
+                    <p className="text-xs text-destructive">
+                      {errors.model.message}
+                    </p>
+                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {/* Year */}
                 <div className="space-y-2">
                   <Label htmlFor="year">Mfg Year</Label>
                   <Input
@@ -241,20 +318,36 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
                     type="number"
                     {...register("year", { valueAsNumber: true })}
                   />
-                  {errors.year && <p className="text-xs text-destructive">{errors.year.message}</p>}
+                  {errors.year && (
+                    <p className="text-xs text-destructive">
+                      {errors.year.message}
+                    </p>
+                  )}
                 </div>
 
-                {/* Colour */}
                 <div className="space-y-2">
                   <Label htmlFor="colour">Colour</Label>
-                  <Input id="colour" placeholder="e.g. Black, Red" {...register("colour")} />
-                  {errors.colour && <p className="text-xs text-destructive">{errors.colour.message}</p>}
+                  <Input
+                    id="colour"
+                    placeholder="e.g. Black, Red"
+                    {...register("colour")}
+                  />
+                  {errors.colour && (
+                    <p className="text-xs text-destructive">
+                      {errors.colour.message}
+                    </p>
+                  )}
                 </div>
 
-                {/* Registration Number */}
                 <div className="space-y-2">
-                  <Label htmlFor="registrationNumber">Registration (Optional)</Label>
-                  <Input id="registrationNumber" placeholder="e.g. BR 06 AB 1234" {...register("registrationNumber")} />
+                  <Label htmlFor="registrationNumber">
+                    Registration (Optional)
+                  </Label>
+                  <Input
+                    id="registrationNumber"
+                    placeholder="e.g. BR 06 AB 1234"
+                    {...register("registrationNumber")}
+                  />
                 </div>
               </div>
             </CardContent>
@@ -263,11 +356,12 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
           {/* Specs & Pricing Section */}
           <Card className="border-border shadow-sm">
             <CardHeader>
-              <CardTitle className="text-base font-heading font-bold">Specs & Price</CardTitle>
+              <CardTitle className="text-base font-heading font-bold">
+                Specs &amp; Price
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {/* Price */}
                 <div className="space-y-2">
                   <Label htmlFor="price">Price (₹ INR)</Label>
                   <Input
@@ -276,10 +370,13 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
                     step="500"
                     {...register("price", { valueAsNumber: true })}
                   />
-                  {errors.price && <p className="text-xs text-destructive">{errors.price.message}</p>}
+                  {errors.price && (
+                    <p className="text-xs text-destructive">
+                      {errors.price.message}
+                    </p>
+                  )}
                 </div>
 
-                {/* Engine CC */}
                 <div className="space-y-2">
                   <Label htmlFor="engineCC">Engine CC</Label>
                   <Input
@@ -287,10 +384,13 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
                     type="number"
                     {...register("engineCC", { valueAsNumber: true })}
                   />
-                  {errors.engineCC && <p className="text-xs text-destructive">{errors.engineCC.message}</p>}
+                  {errors.engineCC && (
+                    <p className="text-xs text-destructive">
+                      {errors.engineCC.message}
+                    </p>
+                  )}
                 </div>
 
-                {/* Odometer */}
                 <div className="space-y-2">
                   <Label htmlFor="odometer">Odometer (km)</Label>
                   <Input
@@ -298,12 +398,15 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
                     type="number"
                     {...register("odometer", { valueAsNumber: true })}
                   />
-                  {errors.odometer && <p className="text-xs text-destructive">{errors.odometer.message}</p>}
+                  {errors.odometer && (
+                    <p className="text-xs text-destructive">
+                      {errors.odometer.message}
+                    </p>
+                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Fuel Type */}
                 <div className="space-y-2">
                   <Label htmlFor="fuelType">Fuel Type</Label>
                   <Controller
@@ -311,7 +414,7 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
                     control={control}
                     render={({ field }) => (
                       <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger id="fuelType">
+                        <SelectTrigger id="fuelType" className="w-full">
                           <SelectValue placeholder="Select Fuel Type" />
                         </SelectTrigger>
                         <SelectContent>
@@ -326,7 +429,6 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
                   />
                 </div>
 
-                {/* Transmission */}
                 <div className="space-y-2">
                   <Label htmlFor="transmission">Transmission</Label>
                   <Controller
@@ -334,15 +436,17 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
                     control={control}
                     render={({ field }) => (
                       <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger id="transmission">
+                        <SelectTrigger id="transmission" className="w-full">
                           <SelectValue placeholder="Select Transmission" />
                         </SelectTrigger>
                         <SelectContent>
-                          {Object.entries(TRANSMISSION_LABELS).map(([val, lbl]) => (
-                            <SelectItem key={val} value={val}>
-                              {lbl}
-                            </SelectItem>
-                          ))}
+                          {Object.entries(TRANSMISSION_LABELS).map(
+                            ([val, lbl]) => (
+                              <SelectItem key={val} value={val}>
+                                {lbl}
+                              </SelectItem>
+                            )
+                          )}
                         </SelectContent>
                       </Select>
                     )}
@@ -351,7 +455,6 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Condition */}
                 <div className="space-y-2">
                   <Label htmlFor="condition">Bike Condition</Label>
                   <Controller
@@ -359,7 +462,7 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
                     control={control}
                     render={({ field }) => (
                       <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger id="condition">
+                        <SelectTrigger id="condition" className="w-full">
                           <SelectValue placeholder="Select Condition" />
                         </SelectTrigger>
                         <SelectContent>
@@ -374,7 +477,6 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
                   />
                 </div>
 
-                {/* Owner Number */}
                 <div className="space-y-2">
                   <Label htmlFor="ownerNumber">Owner Number</Label>
                   <Controller
@@ -382,15 +484,17 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
                     control={control}
                     render={({ field }) => (
                       <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger id="ownerNumber">
+                        <SelectTrigger id="ownerNumber" className="w-full">
                           <SelectValue placeholder="Select Owner Number" />
                         </SelectTrigger>
                         <SelectContent>
-                          {Object.entries(OWNER_NUMBER_LABELS).map(([val, lbl]) => (
-                            <SelectItem key={val} value={val}>
-                              {lbl}
-                            </SelectItem>
-                          ))}
+                          {Object.entries(OWNER_NUMBER_LABELS).map(
+                            ([val, lbl]) => (
+                              <SelectItem key={val} value={val}>
+                                {lbl}
+                              </SelectItem>
+                            )
+                          )}
                         </SelectContent>
                       </Select>
                     )}
@@ -403,7 +507,9 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
           {/* Description & Features Section */}
           <Card className="border-border shadow-sm">
             <CardHeader>
-              <CardTitle className="text-base font-heading font-bold">Description & Key Features</CardTitle>
+              <CardTitle className="text-base font-heading font-bold">
+                Description &amp; Key Features
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
@@ -414,14 +520,18 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
                   placeholder="Provide details about mechanical condition, service history, and documents..."
                   {...register("description")}
                 />
-                {errors.description && <p className="text-xs text-destructive">{errors.description.message}</p>}
+                {errors.description && (
+                  <p className="text-xs text-destructive">
+                    {errors.description.message}
+                  </p>
+                )}
               </div>
 
-              {/* Tag Features Input */}
               <div className="space-y-2">
-                <Label>Key Highlights / Features</Label>
+                <Label htmlFor="feature-input">Key Highlights / Features</Label>
                 <div className="flex gap-2">
                   <Input
+                    id="feature-input"
                     value={featureInput}
                     onChange={(e) => setFeatureInput(e.target.value)}
                     placeholder="e.g. Alloy Wheels, Tubeless Tyres"
@@ -432,7 +542,13 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
                       }
                     }}
                   />
-                  <Button type="button" variant="secondary" onClick={handleAddFeature}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={handleAddFeature}
+                    aria-label="Add feature tag"
+                    className="cursor-pointer"
+                  >
                     <Plus className="h-4 w-4" />
                   </Button>
                 </div>
@@ -442,13 +558,17 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
                     {featuresList.map((tag) => (
                       <span
                         key={tag}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-saffron-500/10 text-saffron-600 font-medium"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-saffron-500/10 text-saffron-600 dark:text-saffron-400 font-medium"
                       >
                         <span>{tag}</span>
-                        <X
-                          className="h-3 w-3 cursor-pointer hover:text-destructive"
+                        <button
+                          type="button"
                           onClick={() => handleRemoveFeature(tag)}
-                        />
+                          aria-label={`Remove ${tag}`}
+                          className="hover:text-destructive cursor-pointer"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
                       </span>
                     ))}
                   </div>
@@ -462,22 +582,65 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
         <div className="space-y-6">
           <Card className="border-border shadow-sm">
             <CardHeader>
-              <CardTitle className="text-base font-heading font-bold">Listing Status</CardTitle>
+              <CardTitle className="text-base font-heading font-bold">
+                Listing Status
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {/* Featured Switch */}
+              {isEditing && (
+                <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40">
+                  <div className="space-y-0.5 pr-3">
+                    <Label
+                      htmlFor="isSold"
+                      className="font-semibold text-sm cursor-pointer"
+                    >
+                      Mark as Sold
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      Hides bike from available stock &amp; sitemap
+                    </p>
+                  </div>
+                  <Controller
+                    name="isSold"
+                    control={control}
+                    render={({ field }) => (
+                      <Switch
+                        id="isSold"
+                        checked={Boolean(field.value)}
+                        onCheckedChange={(checked) => {
+                          field.onChange(checked);
+                          if (checked) {
+                            setValue("isFeatured", false);
+                          }
+                        }}
+                      />
+                    )}
+                  />
+                </div>
+              )}
+
               <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40">
-                <div className="space-y-0.5">
-                  <Label htmlFor="isFeatured" className="font-semibold text-sm cursor-pointer">
+                <div className="space-y-0.5 pr-3">
+                  <Label
+                    htmlFor="isFeatured"
+                    className="font-semibold text-sm cursor-pointer"
+                  >
                     Featured Bike
                   </Label>
-                  <p className="text-xs text-muted-foreground">Display in homepage featured section (Max 6)</p>
+                  <p className="text-xs text-muted-foreground">
+                    Display in homepage featured section (Max 6)
+                  </p>
                 </div>
                 <Controller
                   name="isFeatured"
                   control={control}
                   render={({ field }) => (
-                    <Switch id="isFeatured" checked={field.value} onCheckedChange={field.onChange} />
+                    <Switch
+                      id="isFeatured"
+                      disabled={Boolean(isSoldValue)}
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
                   )}
                 />
               </div>
@@ -486,56 +649,82 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
 
           <Card className="border-border shadow-sm">
             <CardHeader>
-              <CardTitle className="text-base font-heading font-bold">Document Verification Status</CardTitle>
+              <CardTitle className="text-base font-heading font-bold">
+                Document Verification Status
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {/* RC Available */}
               <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40">
-                <div className="space-y-0.5">
-                  <Label htmlFor="rcAvailable" className="font-semibold text-sm cursor-pointer">
+                <div className="space-y-0.5 pr-3">
+                  <Label
+                    htmlFor="rcAvailable"
+                    className="font-semibold text-sm cursor-pointer"
+                  >
                     RC Available
                   </Label>
-                  <p className="text-xs text-muted-foreground">Original Registration Certificate ready</p>
+                  <p className="text-xs text-muted-foreground">
+                    Original Registration Certificate ready
+                  </p>
                 </div>
                 <Controller
                   name="rcAvailable"
                   control={control}
                   render={({ field }) => (
-                    <Switch id="rcAvailable" checked={field.value} onCheckedChange={field.onChange} />
+                    <Switch
+                      id="rcAvailable"
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
                   )}
                 />
               </div>
 
-              {/* Insurance Available */}
               <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40">
-                <div className="space-y-0.5">
-                  <Label htmlFor="insuranceAvailable" className="font-semibold text-sm cursor-pointer">
+                <div className="space-y-0.5 pr-3">
+                  <Label
+                    htmlFor="insuranceAvailable"
+                    className="font-semibold text-sm cursor-pointer"
+                  >
                     Active Insurance
                   </Label>
-                  <p className="text-xs text-muted-foreground">Current insurance policy valid</p>
+                  <p className="text-xs text-muted-foreground">
+                    Current insurance policy valid
+                  </p>
                 </div>
                 <Controller
                   name="insuranceAvailable"
                   control={control}
                   render={({ field }) => (
-                    <Switch id="insuranceAvailable" checked={field.value} onCheckedChange={field.onChange} />
+                    <Switch
+                      id="insuranceAvailable"
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
                   )}
                 />
               </div>
 
-              {/* Tax Paid */}
               <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40">
-                <div className="space-y-0.5">
-                  <Label htmlFor="taxPaid" className="font-semibold text-sm cursor-pointer">
+                <div className="space-y-0.5 pr-3">
+                  <Label
+                    htmlFor="taxPaid"
+                    className="font-semibold text-sm cursor-pointer"
+                  >
                     Road Tax Paid
                   </Label>
-                  <p className="text-xs text-muted-foreground">Road tax cleared till date</p>
+                  <p className="text-xs text-muted-foreground">
+                    Road tax cleared till date
+                  </p>
                 </div>
                 <Controller
                   name="taxPaid"
                   control={control}
                   render={({ field }) => (
-                    <Switch id="taxPaid" checked={field.value} onCheckedChange={field.onChange} />
+                    <Switch
+                      id="taxPaid"
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
                   )}
                 />
               </div>
@@ -547,7 +736,13 @@ export function BikeForm({ initialData }: BikeFormProps): React.JSX.Element {
                 className="w-full bg-saffron-500 hover:bg-saffron-600 text-white font-semibold gap-2 h-11 cursor-pointer"
               >
                 <Save className="h-4 w-4" />
-                <span>{isSubmitting ? "Saving..." : isEditing ? "Save Changes" : "Publish Bike"}</span>
+                <span>
+                  {isSubmitting
+                    ? "Saving..."
+                    : isEditing
+                      ? "Save Changes"
+                      : "Publish Bike"}
+                </span>
               </Button>
             </CardFooter>
           </Card>

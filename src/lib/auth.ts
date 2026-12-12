@@ -13,7 +13,11 @@ import { db } from "@/lib/db";
 import { loginSchema } from "@/schemas/auth-schema";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
-  secret: process.env.AUTH_SECRET || "dev_secret_key_jsr_bike_point_2026_super_secure",
+  secret:
+    process.env.AUTH_SECRET ||
+    (process.env.NODE_ENV !== "production"
+      ? "dev_secret_key_jsr_bike_point_2026_super_secure"
+      : undefined),
   providers: [
     Credentials({
       credentials: {

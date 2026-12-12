@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Outfit } from "next/font/google";
-import { Toaster } from "sonner";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Providers } from "@/components/shared/providers";
@@ -37,6 +36,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
+  viewportFit: "cover",
 };
 
 // =============================================================================
@@ -54,16 +54,12 @@ export default function RootLayout({ children }: RootLayoutProps): React.JSX.Ele
       className={`${fontSans.variable} ${fontHeading.variable}`}
       suppressHydrationWarning
     >
-      <body className="min-h-screen bg-background text-foreground antialiased font-sans flex flex-col">
-        <Providers>
-          {children}
-          <Toaster 
-            position="top-right" 
-            richColors 
-            closeButton 
-            theme="system" 
-          />
-        </Providers>
+      <head>
+        <link rel="preconnect" href="https://res.cloudinary.com" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://res.cloudinary.com" />
+      </head>
+      <body className="min-h-dvh bg-background text-foreground antialiased font-sans flex flex-col">
+        <Providers>{children}</Providers>
         <Analytics />
         <SpeedInsights />
       </body>

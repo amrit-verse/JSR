@@ -1,6 +1,7 @@
 import * as React from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { AdminNav } from "@/components/admin/admin-nav";
 
 export default async function ProtectedAdminLayout({
   children,
@@ -14,8 +15,9 @@ export default async function ProtectedAdminLayout({
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <main className="container mx-auto px-4 py-8">{children}</main>
+    <div className="min-h-dvh flex flex-col bg-background text-foreground">
+      <AdminNav userName={session.user.name} userEmail={session.user.email} />
+      <main className="app-container py-6 sm:py-8 flex-1">{children}</main>
     </div>
   );
 }

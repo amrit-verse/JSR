@@ -61,10 +61,12 @@ async function main(): Promise<void> {
     await prisma.settings.create({
       data: {
         businessName: "Jai Shree Ram Bike Point",
-        phone: "+916203777760",
+        phone: "+917979996299",
         whatsapp: "+916203777760",
         address: "No-04, Imamganj, Naka, Sipahpur, Bihar 842001, India",
         openingHours: "Mon – Sat: 9:00 AM – 7:00 PM",
+        facebook: "https://www.facebook.com/profile.php?id=61578118295391",
+        instagram: "https://www.instagram.com/jsrbike",
         googleMapsEmbed: "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3597.8762744365775!2d85.4114003!3d26.155375!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39ed117d17a322f9%3A0xb509c0e45b2772f3!2sJAI%20SHREE%20RAM%20BIKE%20POINT!5e0!3m2!1sen!2sin!4v1700000000000!5m2!1sen!2sin",
       },
     });

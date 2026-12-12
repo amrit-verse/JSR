@@ -1,10 +1,13 @@
 import type { MetadataRoute } from "next";
 import { db } from "@/lib/db";
+import { getOptimizedCloudinaryUrl } from "@/lib/cloudinary-utils";
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://jsrbikepoint.com";
 
+export const revalidate = 3600;
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  // Static public routes
+  // Indexable static public routes (utility pages like /compare & /favourites are excluded)
   const staticRoutes: MetadataRoute.Sitemap = [
     {
       url: APP_URL,
@@ -42,29 +45,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "yearly",
       priority: 0.3,
     },
-    {
-      url: `${APP_URL}/compare`,
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 0.5,
-    },
-    {
-      url: `${APP_URL}/favourites`,
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 0.4,
-    },
   ];
 
-  // Dynamic public available bike detail routes
+  // Dynamic public available bike detail routes with images for Google Images SEO
   try {
     const bikes = await db.bike.findMany({
       where: {
-        isSold: false, // Include ONLY available bike listings
+        isSold: false,
       },
       select: {
         slug: true,
         updatedAt: true,
+        images: {
+          orderBy: { order: "asc" },
+          select: { url: true },
+        },
       },
     });
 
@@ -73,6 +68,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: bike.updatedAt,
       changeFrequency: "weekly",
       priority: 0.8,
+      ...(bike.images.length > 0 && {
+        images: bike.images.map((img) =>
+          getOptimizedCloudinaryUrl(img.url, {
+            width: 1200,
+            format: "jpg",
+            quality: "auto",
+          })
+        ),
+      }),
     }));
 
     return [...staticRoutes, ...bikeRoutes];

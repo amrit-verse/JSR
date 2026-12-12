@@ -137,6 +137,33 @@ export function getPhoneUrl(phone: string): string {
   return `tel:${cleanPhone}`;
 }
 
+/**
+ * Formats an Indian mobile number cleanly (e.g., "+917979996299" → "+91 79799 96299").
+ */
+export function formatPhoneDisplay(phone: string): string {
+  const digits = phone.replace(/[^0-9]/g, "");
+  const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
+  if (last10.length === 10) {
+    return `+91 ${last10.slice(0, 5)} ${last10.slice(5)}`;
+  }
+  return phone;
+}
+
+/**
+ * Returns deduplicated list containing both primary dealership phone and +917979996299 / +916203777760.
+ */
+export function getDealershipPhones(primaryPhone?: string | null): string[] {
+  const ordered = ["+917979996299", "+916203777760"];
+  if (primaryPhone && primaryPhone.trim()) {
+    const cleanPrimary = primaryPhone.replace(/[^0-9]/g, "").slice(-10);
+    const hasMatch = ordered.some((p) => p.slice(-10) === cleanPrimary);
+    if (cleanPrimary && !hasMatch) {
+      ordered.unshift(primaryPhone.trim());
+    }
+  }
+  return ordered;
+}
+
 // =============================================================================
 // EMI Calculator
 // =============================================================================

@@ -3,8 +3,8 @@ import { getAdminBikes } from "@/actions/bike-actions";
 import { BikeTable } from "@/components/admin/bike-table";
 
 export const metadata = {
-  title: "Admin Inventory — Bike CRUD",
-  description: "Manage vehicle inventory for Jay Shree Ram Bike Point.",
+  title: "Bike Listings",
+  description: "Manage vehicle inventory for Jai Shree Ram Bike Point.",
 };
 
 interface AdminBikesPageProps {

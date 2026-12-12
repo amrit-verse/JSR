@@ -16,10 +16,12 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Eye, EyeOff, Lock } from "lucide-react";
 import { toast } from "sonner";
 
 export function LoginForm(): React.JSX.Element {
   const [isLoading, setIsLoading] = React.useState(false);
+  const [showPassword, setShowPassword] = React.useState(false);
 
   const {
     register,
@@ -42,7 +44,7 @@ export function LoginForm(): React.JSX.Element {
         setIsLoading(false);
       }
     } catch {
-      // Server redirect will occur on success
+      // Server redirect occurs on successful Auth.js signIn
     }
   };
 
@@ -50,7 +52,7 @@ export function LoginForm(): React.JSX.Element {
     <Card className="w-full max-w-md shadow-card border-border bg-card">
       <CardHeader className="space-y-1">
         <CardTitle className="text-2xl font-heading font-bold text-center">
-          Jay Shree Ram Bike Point
+          Jai Shree Ram Bike Point
         </CardTitle>
         <CardDescription className="text-center">
           Enter your admin credentials to login
@@ -63,9 +65,14 @@ export function LoginForm(): React.JSX.Element {
             <Input
               id="email"
               type="email"
+              autoComplete="email"
               placeholder="admin@jsrbikepoint.com"
               disabled={isLoading}
-              className={errors.email ? "border-destructive focus-visible:ring-destructive" : ""}
+              className={
+                errors.email
+                  ? "border-destructive focus-visible:ring-destructive"
+                  : ""
+              }
               {...register("email")}
             />
             {errors.email && (
@@ -75,17 +82,34 @@ export function LoginForm(): React.JSX.Element {
             )}
           </div>
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="password">Password</Label>
+            <Label htmlFor="password">Password</Label>
+            <div className="relative">
+              <Input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                placeholder="••••••••"
+                disabled={isLoading}
+                className={`pr-10 ${
+                  errors.password
+                    ? "border-destructive focus-visible:ring-destructive"
+                    : ""
+                }`}
+                {...register("password")}
+              />
+              <button
+                type="button"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
             </div>
-            <Input
-              id="password"
-              type="password"
-              placeholder="••••••••"
-              disabled={isLoading}
-              className={errors.password ? "border-destructive focus-visible:ring-destructive" : ""}
-              {...register("password")}
-            />
             {errors.password && (
               <p className="text-xs text-destructive mt-1">
                 {errors.password.message}
@@ -93,13 +117,14 @@ export function LoginForm(): React.JSX.Element {
             )}
           </div>
         </CardContent>
-        <CardFooter>
+        <CardFooter className="pt-2">
           <Button
             type="submit"
-            className="w-full bg-primary hover:bg-primary/95 text-primary-foreground font-semibold cursor-pointer"
+            className="w-full h-10 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold gap-2 cursor-pointer"
             disabled={isLoading}
           >
-            {isLoading ? "Logging in..." : "Login to Dashboard"}
+            <Lock className="h-4 w-4" />
+            <span>{isLoading ? "Logging in..." : "Login to Dashboard"}</span>
           </Button>
         </CardFooter>
       </form>
