@@ -13,7 +13,7 @@ const BRAND_LOGO_ASSETS: Record<
   Honda: {
     src: "/images/brands/honda.svg",
     alt: "Honda official logo",
-    boxClass: "h-6 w-full max-w-[104px]",
+    boxClass: "h-8 w-full max-w-[108px]",
   },
   Bajaj: {
     src: "/images/brands/bajaj.svg",
@@ -23,7 +23,7 @@ const BRAND_LOGO_ASSETS: Record<
   TVS: {
     src: "/images/brands/tvs.svg",
     alt: "TVS Motor Company official logo",
-    boxClass: "h-7 w-full max-w-[98px]",
+    boxClass: "h-9 w-full max-w-[106px]",
   },
   "Royal Enfield": {
     src: "/images/brands/royal-enfield.svg",
@@ -33,7 +33,7 @@ const BRAND_LOGO_ASSETS: Record<
   Yamaha: {
     src: "/images/brands/yamaha.svg",
     alt: "Yamaha Motor Company official logo",
-    boxClass: "h-7 w-full max-w-[98px]",
+    boxClass: "h-9 w-full max-w-[106px]",
   },
   Suzuki: {
     src: "/images/brands/suzuki.svg",
