@@ -28,7 +28,7 @@ export function BikeFilters({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { t } = useLocale();
-  const [, startTransition] = React.useTransition();
+  const [isPending, startTransition] = React.useTransition();
 
   const [isOpenMobile, setIsOpenMobile] = React.useState<boolean>(false);
 
@@ -166,7 +166,14 @@ export function BikeFilters({
   const hasActiveFilters = activeFilterCount > 0;
 
   return (
-    <div className="space-y-4">
+    <div
+      aria-busy={isPending}
+      className={
+        isPending
+          ? "space-y-4 opacity-75 transition-opacity duration-150"
+          : "space-y-4 transition-opacity duration-150"
+      }
+    >
       {/* Search Bar & Mobile Filter Trigger + Sort Bar */}
       <div className="flex flex-col sm:flex-row lg:flex-col items-stretch gap-3">
         {/* Search Input */}

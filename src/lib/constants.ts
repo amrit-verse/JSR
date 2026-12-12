@@ -85,15 +85,18 @@ export const OWNER_NUMBER_LABELS: Record<string, string> = {
 // =============================================================================
 
 export const EMI_DEFAULTS = {
-  MIN_TENURE_MONTHS: 6,
+  MIN_LOAN_AMOUNT: 7000,
+  MAX_LOAN_AMOUNT: 2000000,
+  MAX_LTV_PERCENT: 90,
+  MIN_TENURE_MONTHS: 9,
   MAX_TENURE_MONTHS: 60,
   DEFAULT_TENURE_MONTHS: 24,
-  MIN_INTEREST_RATE: 8,
-  MAX_INTEREST_RATE: 20,
-  DEFAULT_INTEREST_RATE: 12,
+  MIN_INTEREST_RATE: 9,
+  MAX_INTEREST_RATE: 26,
+  DEFAULT_INTEREST_RATE: 9,
   MIN_DOWN_PAYMENT_PERCENT: 0,
   MAX_DOWN_PAYMENT_PERCENT: 90,
-  DEFAULT_DOWN_PAYMENT_PERCENT: 20,
+  DEFAULT_DOWN_PAYMENT_PERCENT: 10,
 } as const;
 
 // =============================================================================

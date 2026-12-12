@@ -36,6 +36,9 @@ model Bike {
 
   @@index([brand])
   @@index([isFeatured, isSold])
+  @@index([isSold, createdAt(sort: Desc)])
+  @@index([isSold, brand])
+  @@index([isSold, price])
   @@index([createdAt(sort: Desc)])
   @@index([price])
   @@index([condition])

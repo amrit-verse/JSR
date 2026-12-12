@@ -1,7 +1,7 @@
 "use server";
 
 import { cache } from "react";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { bikeCreateSchema } from "@/schemas/bike-schema";
@@ -26,6 +26,7 @@ async function requireAdminAuth(): Promise<void> {
 }
 
 function revalidateBikeRoutes(slug?: string, id?: string): void {
+  revalidateTag("bikes", "max");
   revalidatePath("/admin/bikes");
   revalidatePath("/admin");
   revalidatePath("/bikes");
@@ -575,42 +576,60 @@ function buildSearchConditions(rawQuery: string): Prisma.BikeWhereInput[] {
   });
 }
 
-export async function getPublicBikes(params?: PublicBikesQueryParams): Promise<{
+const getCachedBrandCounts = unstable_cache(
+  async (): Promise<Record<string, number>> => {
+    const allBrands = await db.bike.groupBy({
+      by: ["brand"],
+      where: { isSold: false },
+      _count: { brand: true },
+    });
+
+    const brandCounts: Record<string, number> = {};
+    allBrands.forEach((item) => {
+      brandCounts[item.brand] = item._count.brand;
+    });
+    return brandCounts;
+  },
+  ["public-brand-counts"],
+  { tags: ["bikes"], revalidate: 120 }
+);
+
+async function executePublicBikesQuery(params: PublicBikesQueryParams): Promise<{
   bikes: BikeWithImages[];
   total: number;
   totalPages: number;
   currentPage: number;
   brandCounts: Record<string, number>;
 }> {
-  const page = Math.max(1, Number.isFinite(params?.page) ? (params?.page as number) : 1);
-  const take = params?.limit || BIKES_PER_PAGE;
+  const page = Math.max(1, Number.isFinite(params.page) ? (params.page as number) : 1);
+  const take = params.limit || BIKES_PER_PAGE;
   const skip = (page - 1) * take;
 
   const where: Prisma.BikeWhereInput = {};
   const andConditions: Prisma.BikeWhereInput[] = [];
 
-  if (params?.availableOnly !== false) {
+  if (params.availableOnly !== false) {
     where.isSold = false;
   }
 
-  if (params?.featuredOnly) {
+  if (params.featuredOnly) {
     where.isFeatured = true;
     where.isSold = false;
   }
 
-  if (params?.rcAvailableOnly) {
+  if (params.rcAvailableOnly) {
     where.rcAvailable = true;
   }
 
-  if (params?.query && params.query.trim()) {
+  if (params.query && params.query.trim()) {
     andConditions.push(...buildSearchConditions(params.query));
   }
 
-  if (params?.brands && params.brands.length > 0) {
+  if (params.brands && params.brands.length > 0) {
     where.brand = { in: params.brands };
   }
 
-  if (params?.minPrice !== undefined || params?.maxPrice !== undefined) {
+  if (params.minPrice !== undefined || params.maxPrice !== undefined) {
     where.price = {};
     if (params.minPrice !== undefined && params.minPrice > 0) {
       where.price.gte = params.minPrice;
@@ -620,7 +639,7 @@ export async function getPublicBikes(params?: PublicBikesQueryParams): Promise<{
     }
   }
 
-  if (params?.minEngineCC !== undefined || params?.maxEngineCC !== undefined) {
+  if (params.minEngineCC !== undefined || params.maxEngineCC !== undefined) {
     where.engineCC = {};
     if (params.minEngineCC !== undefined && params.minEngineCC > 0) {
       where.engineCC.gte = params.minEngineCC;
@@ -630,19 +649,19 @@ export async function getPublicBikes(params?: PublicBikesQueryParams): Promise<{
     }
   }
 
-  if (params?.condition && params.condition.length > 0) {
+  if (params.condition && params.condition.length > 0) {
     where.condition = { in: params.condition as Prisma.EnumBikeConditionFilter["in"] };
   }
 
-  if (params?.ownerNumber && params.ownerNumber.length > 0) {
+  if (params.ownerNumber && params.ownerNumber.length > 0) {
     where.ownerNumber = { in: params.ownerNumber as Prisma.EnumOwnerNumberFilter["in"] };
   }
 
-  if (params?.fuelType && params.fuelType.length > 0) {
+  if (params.fuelType && params.fuelType.length > 0) {
     where.fuelType = { in: params.fuelType as Prisma.EnumFuelTypeFilter["in"] };
   }
 
-  if (params?.transmission && params.transmission !== "all") {
+  if (params.transmission && params.transmission !== "all") {
     where.transmission = params.transmission as Prisma.EnumTransmissionFilter["equals"];
   }
 
@@ -651,22 +670,23 @@ export async function getPublicBikes(params?: PublicBikesQueryParams): Promise<{
   }
 
   let orderBy: Prisma.BikeOrderByWithRelationInput = { createdAt: "desc" };
-  if (params?.sort === "price_asc") {
+  if (params.sort === "price_asc") {
     orderBy = { price: "asc" };
-  } else if (params?.sort === "price_desc") {
+  } else if (params.sort === "price_desc") {
     orderBy = { price: "desc" };
-  } else if (params?.sort === "year_desc") {
+  } else if (params.sort === "year_desc") {
     orderBy = { year: "desc" };
-  } else if (params?.sort === "odometer_asc") {
+  } else if (params.sort === "odometer_asc") {
     orderBy = { odometer: "asc" };
   }
 
-  const [bikes, total, allBrands] = await Promise.all([
+  const [bikes, total, brandCounts] = await Promise.all([
     db.bike.findMany({
       where,
       include: {
         images: {
           orderBy: { order: "asc" },
+          take: 1,
         },
       },
       orderBy,
@@ -674,17 +694,8 @@ export async function getPublicBikes(params?: PublicBikesQueryParams): Promise<{
       take,
     }),
     db.bike.count({ where }),
-    db.bike.groupBy({
-      by: ["brand"],
-      where: { isSold: false },
-      _count: { brand: true },
-    }),
+    getCachedBrandCounts(),
   ]);
-
-  const brandCounts: Record<string, number> = {};
-  allBrands.forEach((item) => {
-    brandCounts[item.brand] = item._count.brand;
-  });
 
   return {
     bikes,
@@ -695,11 +706,52 @@ export async function getPublicBikes(params?: PublicBikesQueryParams): Promise<{
   };
 }
 
+const getPublicBikesFromCache = unstable_cache(
+  async (serializedParams: string) =>
+    executePublicBikesQuery(JSON.parse(serializedParams) as PublicBikesQueryParams),
+  ["public-bikes-list"],
+  { tags: ["bikes"], revalidate: 60 }
+);
+
+function normalizePublicBikesParams(params?: PublicBikesQueryParams): string {
+  const sortStrings = (arr?: string[]): string[] | undefined =>
+    arr && arr.length > 0 ? [...arr].sort() : undefined;
+
+  return JSON.stringify({
+    query: params?.query?.trim().toLowerCase() || undefined,
+    brands: sortStrings(params?.brands),
+    minPrice: params?.minPrice,
+    maxPrice: params?.maxPrice,
+    minEngineCC: params?.minEngineCC,
+    maxEngineCC: params?.maxEngineCC,
+    condition: sortStrings(params?.condition),
+    ownerNumber: sortStrings(params?.ownerNumber),
+    fuelType: sortStrings(params?.fuelType),
+    transmission: params?.transmission && params.transmission !== "all" ? params.transmission : undefined,
+    availableOnly: params?.availableOnly !== false,
+    featuredOnly: Boolean(params?.featuredOnly),
+    rcAvailableOnly: Boolean(params?.rcAvailableOnly),
+    sort: params?.sort || "newest",
+    page: Math.max(1, Number.isFinite(params?.page) ? (params?.page as number) : 1),
+    limit: params?.limit || BIKES_PER_PAGE,
+  });
+}
+
+export async function getPublicBikes(params?: PublicBikesQueryParams): Promise<{
+  bikes: BikeWithImages[];
+  total: number;
+  totalPages: number;
+  currentPage: number;
+  brandCounts: Record<string, number>;
+}> {
+  return getPublicBikesFromCache(normalizePublicBikesParams(params));
+}
+
 // =============================================================================
 // 8. Get Single Public Bike By Slug with Similar Bike Recommendations
 // =============================================================================
 
-const fetchPublicBikeBySlugCached = cache(
+const getPublicBikeBySlugFromCache = unstable_cache(
   async (
     slug: string
   ): Promise<{
@@ -736,6 +788,7 @@ const fetchPublicBikeBySlugCached = cache(
       include: {
         images: {
           orderBy: { order: "asc" },
+          take: 1,
         },
       },
       take: 3,
@@ -743,7 +796,18 @@ const fetchPublicBikeBySlugCached = cache(
     });
 
     return { bike, similarBikes };
-  }
+  },
+  ["public-bike-by-slug"],
+  { tags: ["bikes"], revalidate: 180 }
+);
+
+const fetchPublicBikeBySlugCached = cache(
+  async (
+    slug: string
+  ): Promise<{
+    bike: BikeWithImages | null;
+    similarBikes: BikeWithImages[];
+  }> => getPublicBikeBySlugFromCache(slug)
 );
 
 export async function getPublicBikeBySlug(slug: string): Promise<{
@@ -757,46 +821,43 @@ export async function getPublicBikeBySlug(slug: string): Promise<{
 // 9. Get Homepage Data
 // =============================================================================
 
-const fetchHomepageDataCached = cache(async (): Promise<{
-  featuredBikes: BikeWithImages[];
-  latestArrivals: BikeWithImages[];
-  totalAvailable: number;
-  brandCounts: Record<string, number>;
-}> => {
-  const [featuredBikes, latestArrivals, totalAvailable, allBrands] =
-    await Promise.all([
-      db.bike.findMany({
-        where: { isFeatured: true, isSold: false },
-        take: 6,
-        orderBy: { createdAt: "desc" },
-        include: { images: { orderBy: { order: "asc" } } },
-      }),
-      db.bike.findMany({
-        where: { isSold: false },
-        take: 6,
-        orderBy: { createdAt: "desc" },
-        include: { images: { orderBy: { order: "asc" } } },
-      }),
-      db.bike.count({ where: { isSold: false } }),
-      db.bike.groupBy({
-        by: ["brand"],
-        where: { isSold: false },
-        _count: { brand: true },
-      }),
-    ]);
+const getHomepageDataFromCache = unstable_cache(
+  async (): Promise<{
+    featuredBikes: BikeWithImages[];
+    latestArrivals: BikeWithImages[];
+    totalAvailable: number;
+    brandCounts: Record<string, number>;
+  }> => {
+    const [featuredBikes, latestArrivals, totalAvailable, brandCounts] =
+      await Promise.all([
+        db.bike.findMany({
+          where: { isFeatured: true, isSold: false },
+          take: 6,
+          orderBy: { createdAt: "desc" },
+          include: { images: { orderBy: { order: "asc" }, take: 1 } },
+        }),
+        db.bike.findMany({
+          where: { isSold: false },
+          take: 6,
+          orderBy: { createdAt: "desc" },
+          include: { images: { orderBy: { order: "asc" }, take: 1 } },
+        }),
+        db.bike.count({ where: { isSold: false } }),
+        getCachedBrandCounts(),
+      ]);
 
-  const brandCounts: Record<string, number> = {};
-  allBrands.forEach((item) => {
-    brandCounts[item.brand] = item._count.brand;
-  });
+    return {
+      featuredBikes,
+      latestArrivals,
+      totalAvailable,
+      brandCounts,
+    };
+  },
+  ["public-homepage-data"],
+  { tags: ["bikes"], revalidate: 120 }
+);
 
-  return {
-    featuredBikes,
-    latestArrivals,
-    totalAvailable,
-    brandCounts,
-  };
-});
+const fetchHomepageDataCached = cache(async () => getHomepageDataFromCache());
 
 export async function getHomepageData(): Promise<{
   featuredBikes: BikeWithImages[];
@@ -835,6 +896,7 @@ export async function getBikesByIds(
     include: {
       images: {
         orderBy: { order: "asc" },
+        take: 1,
       },
     },
   });

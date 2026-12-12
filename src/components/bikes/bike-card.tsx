@@ -38,7 +38,6 @@ import {
 import { useFavourites } from "@/hooks/use-favourites";
 import { useCompare } from "@/hooks/use-compare";
 import { useLocale } from "@/hooks/use-locale";
-import { MotionHoverCard } from "@/components/shared/motion-primitives";
 
 export interface BikeCardData {
   id: string;
@@ -88,15 +87,16 @@ export function BikeCard({
     "https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&q=80&w=800";
 
   const coverImage = getOptimizedCloudinaryUrl(rawCover, {
-    width: 800,
+    width: 640,
     quality: "auto",
   });
+  const isCloudinary = coverImage.includes("res.cloudinary.com");
 
   const waMessage = getWhatsAppMessage(bikeTitle, formatPrice(bike.price));
   const waUrl = getWhatsAppUrl(whatsappNumber, waMessage);
 
   return (
-    <MotionHoverCard className="h-full">
+    <div className="h-full transition-transform duration-200 hover:-translate-y-1 active:scale-[0.99]">
       <Card className="group overflow-hidden rounded-2xl border-border/80 bg-card shadow-card hover:shadow-card-hover transition-all duration-300 flex flex-col h-full">
       {/* Image Container with Badges & Quick Actions */}
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted">
@@ -109,8 +109,9 @@ export function BikeCard({
             src={coverImage}
             alt={bikeTitle}
             fill
-            priority={priority}
+            unoptimized={isCloudinary}
             loading={priority ? "eager" : "lazy"}
+            fetchPriority={priority ? "high" : "auto"}
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 420px"
             placeholder="blur"
             blurDataURL={BLUR_IMAGE_DATA_URL}
@@ -279,6 +280,6 @@ export function BikeCard({
         )}
       </CardFooter>
       </Card>
-    </MotionHoverCard>
+    </div>
   );
 }

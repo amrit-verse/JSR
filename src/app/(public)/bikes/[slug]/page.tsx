@@ -3,6 +3,7 @@ import { Metadata } from "next";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
 import { getPublicBikeBySlug } from "@/actions/bike-actions";
 import { getPublicSettings } from "@/actions/settings-actions";
 import { BikeGallery } from "@/components/bikes/bike-gallery";
@@ -51,6 +52,22 @@ import {
   Gauge,
   Sparkles,
 } from "lucide-react";
+
+export const revalidate = 180;
+
+export async function generateStaticParams(): Promise<{ slug: string }[]> {
+  try {
+    const bikes = await db.bike.findMany({
+      where: { isSold: false },
+      select: { slug: true },
+      orderBy: { createdAt: "desc" },
+      take: 24,
+    });
+    return bikes;
+  } catch {
+    return [];
+  }
+}
 
 const EmiCalculator = dynamic(
   () =>

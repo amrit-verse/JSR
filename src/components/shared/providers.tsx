@@ -2,9 +2,12 @@
 
 import * as React from "react";
 import { ThemeProvider as NextThemesProvider, useTheme } from "next-themes";
-import { LazyMotion, MotionConfig, domAnimation } from "framer-motion";
+import { LazyMotion, MotionConfig, type FeatureBundle } from "framer-motion";
 import { Toaster } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+
+const loadMotionFeatures = (): Promise<FeatureBundle> =>
+  import("framer-motion").then((mod) => mod.domAnimation);
 
 function ThemedToaster(): React.JSX.Element {
   const { resolvedTheme } = useTheme();
@@ -32,7 +35,7 @@ export function Providers({ children }: ProvidersProps): React.JSX.Element {
       enableSystem
       disableTransitionOnChange
     >
-      <LazyMotion features={domAnimation} strict>
+      <LazyMotion features={loadMotionFeatures} strict>
         <MotionConfig reducedMotion="user">
           <TooltipProvider delay={300}>
             {children}

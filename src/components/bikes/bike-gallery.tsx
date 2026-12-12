@@ -120,7 +120,9 @@ export function BikeGallery({
           src={mainOptimizedUrl}
           alt={`${title} - Photo ${selectedIndex + 1}`}
           fill
-          priority
+          unoptimized={mainOptimizedUrl.includes("res.cloudinary.com")}
+          loading="eager"
+          fetchPriority="high"
           placeholder="blur"
           blurDataURL={BLUR_IMAGE_DATA_URL}
           sizes="(max-width: 1024px) 100vw, 58vw"
@@ -182,33 +184,37 @@ export function BikeGallery({
       {/* Scrollable Thumbnails Bar */}
       {galleryImages.length > 1 && (
         <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-          {galleryImages.map((img, index) => (
-            <button
-              key={img.publicId || index}
-              type="button"
-              onClick={() => setSelectedIndex(index)}
-              aria-label={`View photo ${index + 1}`}
-              aria-pressed={selectedIndex === index}
-              className={`relative h-14 w-18 sm:h-16 sm:w-22 shrink-0 overflow-hidden rounded-xl border-2 transition-all cursor-pointer ${
-                selectedIndex === index
-                  ? "border-saffron-500 ring-2 ring-saffron-500/30 opacity-100"
-                  : "border-border opacity-70 hover:opacity-100"
-              }`}
-            >
-              <Image
-                src={getOptimizedCloudinaryUrl(img.url, {
-                  width: 180,
-                  height: 135,
-                  crop: "fill",
-                  quality: "auto",
-                })}
-                alt={`${title} thumbnail ${index + 1}`}
-                fill
-                sizes="88px"
-                className="object-cover"
-              />
-            </button>
-          ))}
+          {galleryImages.map((img, index) => {
+            const thumbUrl = getOptimizedCloudinaryUrl(img.url, {
+              width: 180,
+              height: 135,
+              crop: "fill",
+              quality: "auto",
+            });
+            return (
+              <button
+                key={img.publicId || index}
+                type="button"
+                onClick={() => setSelectedIndex(index)}
+                aria-label={`View photo ${index + 1}`}
+                aria-pressed={selectedIndex === index}
+                className={`relative h-14 w-18 sm:h-16 sm:w-22 shrink-0 overflow-hidden rounded-xl border-2 transition-all cursor-pointer ${
+                  selectedIndex === index
+                    ? "border-saffron-500 ring-2 ring-saffron-500/30 opacity-100"
+                    : "border-border opacity-70 hover:opacity-100"
+                }`}
+              >
+                <Image
+                  src={thumbUrl}
+                  alt={`${title} thumbnail ${index + 1}`}
+                  fill
+                  unoptimized={thumbUrl.includes("res.cloudinary.com")}
+                  sizes="88px"
+                  className="object-cover"
+                />
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -249,6 +255,7 @@ export function BikeGallery({
                 src={fullscreenOptimizedUrl}
                 alt={`${title} Fullscreen photo ${selectedIndex + 1}`}
                 fill
+                unoptimized={fullscreenOptimizedUrl.includes("res.cloudinary.com")}
                 sizes="100vw"
                 className="object-contain"
               />
@@ -285,32 +292,36 @@ export function BikeGallery({
           {/* Bottom Thumbnail Bar in Fullscreen */}
           {galleryImages.length > 1 && (
             <div className="flex items-center justify-center gap-2 overflow-x-auto py-2 z-10 scrollbar-none">
-              {galleryImages.map((img, index) => (
-                <button
-                  key={img.publicId || index}
-                  type="button"
-                  onClick={() => setSelectedIndex(index)}
-                  aria-label={`Select fullscreen photo ${index + 1}`}
-                  className={`relative h-12 w-16 sm:h-14 sm:w-18 shrink-0 overflow-hidden rounded-lg border-2 transition-all cursor-pointer ${
-                    selectedIndex === index
-                      ? "border-saffron-500 ring-2 ring-saffron-500 opacity-100"
-                      : "border-transparent opacity-50 hover:opacity-80"
-                  }`}
-                >
-                  <Image
-                    src={getOptimizedCloudinaryUrl(img.url, {
-                      width: 160,
-                      height: 120,
-                      crop: "fill",
-                      quality: "auto",
-                    })}
-                    alt={`Thumbnail ${index + 1}`}
-                    fill
-                    sizes="72px"
-                    className="object-cover"
-                  />
-                </button>
-              ))}
+              {galleryImages.map((img, index) => {
+                const fsThumbUrl = getOptimizedCloudinaryUrl(img.url, {
+                  width: 160,
+                  height: 120,
+                  crop: "fill",
+                  quality: "auto",
+                });
+                return (
+                  <button
+                    key={img.publicId || index}
+                    type="button"
+                    onClick={() => setSelectedIndex(index)}
+                    aria-label={`Select fullscreen photo ${index + 1}`}
+                    className={`relative h-12 w-16 sm:h-14 sm:w-18 shrink-0 overflow-hidden rounded-lg border-2 transition-all cursor-pointer ${
+                      selectedIndex === index
+                        ? "border-saffron-500 ring-2 ring-saffron-500 opacity-100"
+                        : "border-transparent opacity-50 hover:opacity-80"
+                    }`}
+                  >
+                    <Image
+                      src={fsThumbUrl}
+                      alt={`Thumbnail ${index + 1}`}
+                      fill
+                      unoptimized={fsThumbUrl.includes("res.cloudinary.com")}
+                      sizes="72px"
+                      className="object-cover"
+                    />
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

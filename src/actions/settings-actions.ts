@@ -1,7 +1,7 @@
 "use server";
 
 import { cache } from "react";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { settingsSchema } from "@/schemas/settings-schema";
@@ -37,8 +37,8 @@ const FALLBACK_SETTINGS: PublicSettings = {
   logoUrl: null,
 };
 
-const fetchSettingsCached = cache(async (): Promise<PublicSettings> => {
-  try {
+const getSettingsFromCache = unstable_cache(
+  async (): Promise<PublicSettings> => {
     const row = await db.settings.findFirst();
     if (!row) {
       return FALLBACK_SETTINGS;
@@ -60,6 +60,14 @@ const fetchSettingsCached = cache(async (): Promise<PublicSettings> => {
       logoPublicId: row.logoPublicId || null,
       logoUrl: row.logoUrl || null,
     };
+  },
+  ["public-settings"],
+  { tags: ["settings"], revalidate: 300 }
+);
+
+const fetchSettingsCached = cache(async (): Promise<PublicSettings> => {
+  try {
+    return await getSettingsFromCache();
   } catch (error) {
     logger.warn("Failed to load business settings from DB, using defaults:", error);
     return FALLBACK_SETTINGS;
@@ -67,7 +75,7 @@ const fetchSettingsCached = cache(async (): Promise<PublicSettings> => {
 });
 
 /**
- * Fetches dealership public settings, deduplicated per request via React cache.
+ * Fetches dealership public settings cached across requests and deduplicated per render.
  * Falls back safely to DEFAULT_SETTINGS if DB is empty or unreachable.
  */
 export async function getPublicSettings(): Promise<PublicSettings> {
@@ -140,6 +148,7 @@ export async function updateSettingsAction(
 
     logger.info("Business settings updated successfully.");
 
+    revalidateTag("settings", "max");
     revalidatePath("/", "layout");
     revalidatePath("/");
     revalidatePath("/about");

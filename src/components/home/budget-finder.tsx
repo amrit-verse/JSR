@@ -11,7 +11,7 @@ import {
   Bike,
   ArrowRight,
 } from "lucide-react";
-import { MotionHoverCard, MotionReveal } from "@/components/shared/motion-primitives";
+import { MotionReveal } from "@/components/shared/motion-primitives";
 import { useLocale } from "@/hooks/use-locale";
 import type { Locale } from "@/lib/i18n";
 
@@ -133,26 +133,25 @@ export function BudgetFinder(): React.JSX.Element {
           {PRESETS.map((preset) => {
             const Icon = preset.icon;
             return (
-              <MotionHoverCard key={preset.href} className="h-full">
-                <Link
-                  href={preset.href}
-                  className="group h-full p-4 rounded-2xl bg-card border border-border hover:border-saffron-500/60 shadow-card hover:shadow-card-hover transition-all duration-200 flex flex-col justify-between gap-3"
+              <Link
+                key={preset.href}
+                href={preset.href}
+                className="group h-full p-4 rounded-2xl bg-card border border-border hover:border-saffron-500/60 shadow-card hover:shadow-card-hover hover:-translate-y-1 active:scale-[0.99] transition-all duration-200 flex flex-col justify-between gap-3"
+              >
+                <div
+                  className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${preset.accent} group-hover:scale-105 transition-transform`}
                 >
-                  <div
-                    className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${preset.accent} group-hover:scale-105 transition-transform`}
-                  >
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <div className="space-y-0.5">
-                    <h3 className="font-heading font-bold text-xs sm:text-sm text-foreground group-hover:text-saffron-600 dark:group-hover:text-saffron-400 transition-colors">
-                      {preset.title[locale]}
-                    </h3>
-                    <p className="text-[11px] text-muted-foreground leading-snug">
-                      {preset.subtitle[locale]}
-                    </p>
-                  </div>
-                </Link>
-              </MotionHoverCard>
+                  <Icon className="h-5 w-5" />
+                </div>
+                <div className="space-y-0.5">
+                  <h3 className="font-heading font-bold text-xs sm:text-sm text-foreground group-hover:text-saffron-600 dark:group-hover:text-saffron-400 transition-colors">
+                    {preset.title[locale]}
+                  </h3>
+                  <p className="text-[11px] text-muted-foreground leading-snug">
+                    {preset.subtitle[locale]}
+                  </p>
+                </div>
+              </Link>
             );
           })}
         </div>

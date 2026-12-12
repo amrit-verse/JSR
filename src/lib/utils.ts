@@ -168,27 +168,55 @@ export function getDealershipPhones(primaryPhone?: string | null): string[] {
 // EMI Calculator
 // =============================================================================
 
+export interface LoanEmiBreakdown {
+  emi: number;
+  totalInterest: number;
+  totalAmount: number;
+}
+
 /**
- * Calculates monthly EMI using the standard formula.
- * EMI = [P × r × (1+r)^n] / [(1+r)^n – 1]
+ * Calculates reducing-balance monthly EMI, total interest payable, and total amount payable
+ * matching IDFC FIRST Bank Pre-Owned Two-Wheeler Loan calculator logic.
  *
  * @param principal - Loan amount in INR
- * @param annualRate - Annual interest rate (e.g., 12 for 12%)
- * @param tenureMonths - Loan tenure in months
- * @returns Monthly EMI amount (rounded to nearest rupee)
+ * @param annualRate - Annual interest rate in % (e.g., 9 for 9% p.a.)
+ * @param tenureMonths - Loan tenure in months (e.g., 9 to 60)
+ */
+export function calculateLoanBreakdown(
+  principal: number,
+  annualRate: number,
+  tenureMonths: number
+): LoanEmiBreakdown {
+  if (principal <= 0 || tenureMonths <= 0) {
+    return { emi: 0, totalInterest: 0, totalAmount: 0 };
+  }
+  if (annualRate <= 0) {
+    const flatEmi = Math.round(principal / tenureMonths);
+    return { emi: flatEmi, totalInterest: 0, totalAmount: Math.round(principal) };
+  }
+
+  const monthlyRate = annualRate / 1200;
+  const factor = Math.pow(1 + monthlyRate, tenureMonths);
+  const exactMonthly = (principal * factor * monthlyRate) / (factor - 1);
+  const totalPaid = exactMonthly * tenureMonths;
+  const totalInterest = Math.max(0, totalPaid - principal);
+
+  return {
+    emi: Math.round(exactMonthly),
+    totalInterest: Math.round(totalInterest),
+    totalAmount: Math.round(totalPaid),
+  };
+}
+
+/**
+ * Calculates monthly EMI using standard reducing-balance formula.
  */
 export function calculateEMI(
   principal: number,
   annualRate: number,
   tenureMonths: number
 ): number {
-  if (principal <= 0 || tenureMonths <= 0) {return 0;}
-  if (annualRate === 0) {return Math.round(principal / tenureMonths);}
-
-  const monthlyRate = annualRate / 12 / 100;
-  const factor = Math.pow(1 + monthlyRate, tenureMonths);
-  const emi = (principal * monthlyRate * factor) / (factor - 1);
-  return Math.round(emi);
+  return calculateLoanBreakdown(principal, annualRate, tenureMonths).emi;
 }
 
 // =============================================================================

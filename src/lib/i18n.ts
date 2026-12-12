@@ -222,8 +222,8 @@ export const TRANSLATIONS = {
 
   // EMI Calculator
   "emi.subtitle": {
-    en: "Check easy monthly loan EMI ka hisab",
-    hi: "हर महीने की आसान किश्त (EMI) का हिसाब देखें",
+    en: "IDFC FIRST Bank & Finance Partner EMI Estimator",
+    hi: "IDFC फर्स्ट बैंक और फाइनेंस EMI का हिसाब देखें",
   },
   "emi.downPayment": {
     en: "Down Payment (Shuruati Cash)",

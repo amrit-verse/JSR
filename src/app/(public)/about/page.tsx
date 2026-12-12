@@ -51,6 +51,8 @@ const DEALERSHIP_FAQS = [
   },
 ];
 
+export const revalidate = 300;
+
 export const metadata: Metadata = createPageMetadata({
   title: "About Us — Sipahpur, Muzaffarpur",
   description:

@@ -74,9 +74,10 @@ export function Header({ settings }: HeaderProps): React.JSX.Element {
                 src={logoUrl}
                 alt={businessName}
                 fill
+                unoptimized={logoUrl.includes("res.cloudinary.com")}
                 sizes="40px"
                 className="object-cover"
-                priority
+                loading="eager"
               />
             </div>
           ) : (

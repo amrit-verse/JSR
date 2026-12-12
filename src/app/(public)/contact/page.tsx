@@ -26,6 +26,8 @@ import {
   ExternalLink,
 } from "lucide-react";
 
+export const revalidate = 300;
+
 export const metadata: Metadata = createPageMetadata({
   title: "Contact Us — Sipahpur, Muzaffarpur",
   description:

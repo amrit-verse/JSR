@@ -4,6 +4,8 @@ import { getPublicSettings } from "@/actions/settings-actions";
 import { createPageMetadata } from "@/lib/metadata";
 import { formatPhoneDisplay, getDealershipPhones } from "@/lib/utils";
 
+export const revalidate = 300;
+
 export const metadata: Metadata = createPageMetadata({
   title: "Terms & RC Guidelines",
   description:
